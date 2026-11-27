@@ -3,8 +3,19 @@
 #opening video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #opening video[hidden]{display:none}
 #opening.still{background-image:url("assets/opening69.webp")}
-#opening .intro-actions{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));right:4%;display:flex;align-items:center;gap:12px}
-#opening .intro-actions span:not(:empty){color:#fff8e5;background:#173936e8;border-radius:3px;padding:6px 10px;font-size:12px;letter-spacing:.1em}
+#opening .intro-actions{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));right:max(4%,env(safe-area-inset-right));box-sizing:border-box;display:flex;align-items:center;gap:clamp(12px,2vw,24px);max-width:92vw;padding:14px 16px;color:#fff5df;background:linear-gradient(110deg,#102626f5,#152323ed);border:1px solid #ba9c676b;border-radius:3px;box-shadow:0 4px 22px #08100f70}
+#opening .intro-progress{width:clamp(200px,25vw,365px);min-width:0}
+#opening .intro-progress-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-weight:600;font-size:14px;letter-spacing:.08em}
+#opening .intro-percent{color:#ffe2a3;font:600 15px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0}
+#opening .intro-meter{position:relative;overflow:hidden;height:5px;margin:9px 0 7px;background:#52605a;box-shadow:inset 0 0 0 1px #d5c49433;border-radius:5px}
+#opening .intro-fill{height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#91c3b3,#f4ca7e);transition:transform .35s ease-out}
+#opening:not(.load-error):not(.leaving) .intro-meter::after{content:"";position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,#ffecc575,transparent);animation:intro-shimmer 2.3s ease-in-out infinite}
+@keyframes intro-shimmer{from{transform:translateX(-100%)}to{transform:translateX(460%)}}
+#opening .intro-detail{min-height:1.4em;color:#d6d6c6;font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#opening .intro-actions button{white-space:nowrap}
+#opening.load-error .intro-fill{background:#c28b78}
+@media(max-width:500px){#opening .intro-actions{left:max(4%,env(safe-area-inset-left));padding:12px;gap:10px}#opening .intro-progress{flex:1}#opening .intro-actions button{padding:8px}}
+@media(prefers-reduced-motion:reduce){#opening .intro-meter::after{animation:none!important;display:none}#opening .intro-fill{transition:none}}
 #opening button{float:none;color:#ffefd1;font-family:inherit;letter-spacing:.12em;background:#193a3bef;border:1px solid #dfbd84;border-radius:2px;padding:10px 18px}
 #opening button:focus-visible{outline:2px solid #c4f5e8;outline-offset:3px}
 #opening.leaving{animation:enter-city .65s ease-in both}

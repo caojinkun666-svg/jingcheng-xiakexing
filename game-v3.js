@@ -47,6 +47,12 @@ const hits=createPunchFeedback(sound,{
  onHit:(npc,strike)=>health.hit(npc,strike,room??city,actor.root.position)
 });
 const camera=new T.PerspectiveCamera(55,innerWidth/innerHeight,.08,2450),hemi=new T.HemisphereLight('#d7edff','#99896b',2),sun=new T.DirectionalLight('#fff2d6',2.7);scene.add(hemi,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:250});sun.shadow.normalBias=.025;sun.shadow.bias=-.00015;sun.position.set(-40,90,30);
+// Each milestone follows a completed startup task. Street residents and GPU warm-up
+// report intermediate checkpoints; only the first playable frame completes the bar.
+function reportOpening(value,label,note=''){
+ window.dispatchEvent(new CustomEvent('opening-progress',{detail:{value,label,note}}));
+}
+reportOpening(4,'正在读取天光与环境');
 const texLoader=new T.TextureLoader(),sky=await texLoader.loadAsync('assets/clear-sky57.webp');sky.colorSpace=T.SRGBColorSpace;sky.mapping=T.EquirectangularReflectionMapping;scene.background=sky;scene.environment=sky;scene.environmentIntensity=.38;scene.fog=new T.Fog('#bbdff4',180,550);
 const followAnchor=new T.Vector3(),travelAxis=new T.Vector3(0,0,-1);let firstPerson=false,eyePitch=0;let snapCamera=true,boomLength=6,cameraRise=0,cameraFloor=null,playerFloor=0,jumpHeight=0,jumpVelocity=0;let mount=null;let sitting=null,nearSeat=null;let city,actor,maps,story,npcSystem={npcs:[],update(){}},ready=false,near=null,nearNPC=null,yaw=0,pitch=.22,distance=6,overview=false,elapsed=0,actualSpeed=0,currentSpeed=0,dusk=false;const keys=new Set(),up=new T.Vector3(0,1,0),velocity=new T.Vector3(),previous=new T.Vector3(),visited=new Set();
 const modal=()=>Boolean(document.querySelector('dialog[open]'));
@@ -138,21 +144,27 @@ async function warmOutdoorView(spawn){
    renderer.setViewport(0,0,12,12);
    renderer.render(scene,view);
   }finally{renderer.setViewport(viewport);}
+  reportOpening(94+side,'正在绘制街景预览',`已绘制 ${side+1} / 4 个方向`);
  }
 }
-async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot);city=await buildCity(cityRoot);const S=1.3;cityRoot.scale.set(S,1,S);const blocked=city.blocked,ground=city.groundAt;city.blocked=(x,z)=>{const p=contractPlan(x/S,z/S);return blocked(p.x,p.z);};city.groundAt=(x,z,from)=>{const p=contractPlan(x/S,z/S);return ground(p.x,p.z,from);};city.collisions=city.collisions.map(b=>({...b,x:b.x*S,z:b.z*S,w:b.w*S,d:b.d*S}));const point=(x,z)=>{const p=expandPlan(x,z);return {x:p.x*S,z:p.z*S};};
+async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot);reportOpening(8,'正在铺设街巷与城楼');city=await buildCity(cityRoot);const S=1.3;cityRoot.scale.set(S,1,S);const blocked=city.blocked,ground=city.groundAt;city.blocked=(x,z)=>{const p=contractPlan(x/S,z/S);return blocked(p.x,p.z);};city.groundAt=(x,z,from)=>{const p=contractPlan(x/S,z/S);return ground(p.x,p.z,from);};city.collisions=city.collisions.map(b=>({...b,x:b.x*S,z:b.z*S,w:b.w*S,d:b.d*S}));const point=(x,z)=>{const p=expandPlan(x,z);return {x:p.x*S,z:p.z*S};};
  city.venues=city.venues.map(v=>{const p=point(v.entry.x,v.entry.z);return {...v,...point(v.x,v.z),entry:new T.Vector3(p.x,v.entry.y,p.z)};});
  city.seats=city.seats.map(seat=>({...seat,...point(seat.x,seat.z)}));
- city.gateSizes=city.gateSizes.map(g=>({...g,...point(g.x,g.z),width:g.width*S*(g.height===36?2:1),depth:g.depth*S*(g.height===36?2:1)}));await placeHanyuan(scene,city);await placeTemple(scene,city);portals=[{...await palacePortal(city,scene),name:'皇宫内殿',district:'紫禁宫城',arrival:[-.62,19.4],yaw:0,back:[palaceDoor.x,palaceDoor.z+2.6],description:'沿中轴可至御座，原路走近宫门可离殿。'},estatePortal(city,scene)];const actorOptions={authored:true,onFootfall:sound.foot,onStrike:sound.punch,onContact:contact,groundAt:(x,z)=>sitting?sitting.floor:(room??city).groundAt(x,z,playerFloor)};actor=await loadActor(scene,{...actorOptions,gaits:redHeroGaits,url:'assets/player-hero119.glb'});actor.root.position.set(0,.08,133.9);actor.root.rotation.y=Math.PI;actor.update(.016,0,0);ready=true;
+ city.gateSizes=city.gateSizes.map(g=>({...g,...point(g.x,g.z),width:g.width*S*(g.height===36?2:1),depth:g.depth*S*(g.height===36?2:1)}));
+ reportOpening(27,'正在搭建皇城宫殿');await placeHanyuan(scene,city);
+ reportOpening(33,'正在安置寺院');await placeTemple(scene,city);
+ reportOpening(38,'正在连接宫门');portals=[{...await palacePortal(city,scene),name:'皇宫内殿',district:'紫禁宫城',arrival:[-.62,19.4],yaw:0,back:[palaceDoor.x,palaceDoor.z+2.6],description:'沿中轴可至御座，原路走近宫门可离殿。'},estatePortal(city,scene)];const actorOptions={authored:true,onFootfall:sound.foot,onStrike:sound.punch,onContact:contact,groundAt:(x,z)=>sitting?sitting.floor:(room??city).groundAt(x,z,playerFloor)};reportOpening(42,'正在准备主角');actor=await loadActor(scene,{...actorOptions,gaits:redHeroGaits,url:'assets/player-hero119.glb'});actor.root.position.set(0,.08,133.9);actor.root.rotation.y=Math.PI;actor.update(.016,0,0);ready=true;
+ reportOpening(46,'正在布置南郊庭院');
  try{await addCourtyard(scene,city);portals.push(southShrinePortal(city,scene));}catch(error){console.error(error);toast('南郊古建筑群载入失败');}
+ reportOpening(50,'正在布置院落与道观');
  await addCompounds(scene,city);await placeQingyang(scene,city);
  portals.push(winePortal(city,scene,()=>playerFloor),...bedchambers(city,scene),...towerDoors(city,scene),receptionPortal(city,scene));
  for(const door of city.hallDoors)portals.push(estatePortal(city,scene,door));
 
  addBenches(scene,city,city.M.wood,[[9,-191],[-9,-191],[112,208],[-122,200]]);
- await finishGateways(scene,city);
- await placeLanternFair(scene,city);
- weatherSystem=await createWeather(scene,city,sun,hemi,portals);
+ reportOpening(56,'正在设置城门');await finishGateways(scene,city);
+ reportOpening(60,'正在张挂灯市花灯');await placeLanternFair(scene,city);
+ reportOpening(65,'正在准备四时天色');weatherSystem=await createWeather(scene,city,sun,hemi,portals);
  city.venues.push(fairVenue);
  for(const v of city.venues){const b=document.createElement('button');b.textContent='○ '+v.name;b.onclick=()=>{teleport(v.entry.x,v.entry.z);yaw=v.yaw??0;};$('#places').append(b);v.btn=b;}
  story=createStory({capturePlace,restorePlace,clearMovement:()=>keys.clear(),onCollapse:()=>{
@@ -167,7 +179,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   if(room)syncStoryRoom(room,s);
   if(s.items.includes('京城人情 · 完成'))city.redLantern.emissiveIntensity=2;
  },onComplete:()=>{city.redLantern.emissiveIntensity=2;toast('「灯火归京」完成：花灯点亮，家书送达。');}});
- mount=await placeMount(scene,city,actor,sound.hoof,sound.neigh,(...args)=>(room?.fairResidents??npcSystem).blocksMove?.(...args));
+ reportOpening(70,'正在安置坐骑');mount=await placeMount(scene,city,actor,sound.hoof,sound.neigh,(...args)=>(room?.fairResidents??npcSystem).blocksMove?.(...args));
  setupCharacters(actor,actorOptions,()=>{equipment.cancel();if(!mount.active){actor.update(0,0,elapsed,jumpHeight);if(sitting)actor.sit(sitting.seat,sitting.weight);}});
  const summon=$('#summon-mount');summon.disabled=false;
  summon.onclick=()=>{
@@ -179,7 +191,14 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
  maps=createMaps({city,getRoom:()=>room,leaveRoom:leaveInterior,portals,getPlayer:()=>actor.root,getNPCs:()=>npcSystem.npcs,getQuestTarget:()=>story.guideTarget||story.target,isAccepted:()=>!!story.guideTarget,getQuestAddress:id=>addresses[id],teleport,toast});
  window.gameDebug={modelReady:true,npcsLoaded:false,mount:mount.state,horses:mount.list,gateSizes:city.gateSizes,gateSegments:city.gateSegments.length,jumpState:()=>({height:jumpHeight,velocity:jumpVelocity}),seats:city.seats,isSitting:()=>Boolean(sitting),venues:city.venues.map(v=>({name:v.name,x:v.entry.x,z:v.entry.z})),teleport,getPosition:()=>actor.root.position.toArray(),blocked:city.blocked,groundAt:city.groundAt,animation:()=>actor.getState(),getMotion:()=>({speed:actualSpeed,facing:actor.root.rotation.y}),buildingCount:city.buildingCount,renderStats:()=>renderer.info.render,cameraTrace:()=>({y:camera.position.y,aim:followAnchor.y,pitch:camera.rotation.x}),cameraDistance:()=>camera.position.distanceTo(actor.root.position),npcs:()=>npcSystem.npcs.map(n=>({id:n.id,name:n.name,rigged:n.actor.rigged,position:n.actor.root.position.toArray(),speed:n.actualSpeed||0,bones:Object.keys(n.actor.bones).length,state:n.actor.getState()})),story:()=>({stage:story.stage,target:story.target}),mapToWorld:maps.mapToWorld,worldToMap:maps.worldToMap,safeLocation:maps.safeLocation};
 
- $('#npcstatus').textContent='正在迎接街坊……';npcSystem=await loadNPCs(scene,city,(n,total)=>$('#npcstatus').textContent=`街坊载入 ${n}/${total}`,mount.blocksFoot);updateRelief=stageRelief(scene,city,npcSystem.npcs);await warmOutdoorView(actor.root.position);if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
+ reportOpening(74,'正在迎接京城街坊');
+ $('#npcstatus').textContent='正在迎接街坊……';
+ npcSystem=await loadNPCs(scene,city,(n,total)=>{
+  $('#npcstatus').textContent=`街坊载入 ${n}/${total}`;
+  if(n===total)reportOpening(84,'正在布置灯市人群');
+  else reportOpening(74+Math.floor(10*n/total),'正在迎接京城街坊',`已就位 ${n} / ${total} 位街坊`);
+ },mount.blocksFoot);
+ reportOpening(90,'正在准备首屏光影');updateRelief=stageRelief(scene,city,npcSystem.npcs);await warmOutdoorView(actor.root.position);reportOpening(98,'正在确认入城位置');if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
  for(const n of npcSystem.npcs){vitalsOf(n);if(n.extra)continue;const label=document.createElement('span');label.className='npc-label';label.textContent=n.name;$('#npc-labels').append(label);n.label=label;}
  }catch(e){window.dispatchEvent(new Event('opening-error'));$('#status').textContent='载入失败：'+e.message;toast('素材载入失败，请刷新页面。');console.error(e);}}
 initialise();
