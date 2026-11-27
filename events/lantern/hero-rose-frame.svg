@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72" fill="none">
+  <defs><g id="corner" stroke="#d7ad62" stroke-width=".85" stroke-linecap="round">
+    <path d="M21 12c4-4 9 2 5 6-6 5-13-2-9-7 5-7 15-2 14 5-1 7-11 10-15 5-5-6-1-13 5-14m9 8c3-3 6-3 9-5m-6 4q0-4 4-5m-3 4q3 2 5 0M17 22q-5 5-6 13m2-5q-4-1-4-4m4 4q3-2 4-5"/>
+  </g></defs>
+  <path d="M1.5 1.5h69v69h-69z" stroke="#d4a655" stroke-width="1.4"/>
+  <path d="M5 5h62v62H5z" stroke="#e6c47a" stroke-width=".75"/>
+  <use href="#corner"/><use href="#corner" transform="translate(72 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 72) scale(1 -1)"/><use href="#corner" transform="translate(72 72) scale(-1)"/>
+</svg>

@@ -1,0 +1,23 @@
+#player-tools .activity-tools{width:calc(66.666% - 1px);display:grid;grid-template-columns:1fr 1fr}
+#hero-fullness{color:#e4d7a5;white-space:nowrap}
+#hero-fullness[data-low=true]{color:#ffc38d}
+#food-shop{box-sizing:border-box;width:min(610px,94vw);max-height:88dvh;max-width:none;padding:0;border:1px solid #b29963;border-radius:8px;background:#f5ecda;color:#362d21;box-shadow:0 18px 70px #090f0ed1;font:15px/1.5 "Microsoft YaHei",sans-serif;overflow:auto}
+#food-shop::backdrop{background:#0c1816bb;backdrop-filter:blur(3px)}
+#food-shop header{position:static;display:flex;align-items:center;gap:13px;padding:14px 20px;background:linear-gradient(105deg,#183b32,#304b3e);color:#ffedc9;border-bottom:3px double #b39764}
+#food-shop header img{width:55px;height:55px;object-fit:contain}
+#food-shop h2,#food-shop h3{margin:0;color:inherit;font-family:"SimSun",serif}
+#food-shop h2{font-size:25px;letter-spacing:.09em}
+#food-shop header output{font-weight:bold;color:#f8d890}
+#food-shop header form{margin:0 0 0 auto}
+.food-shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px 18px 10px}
+.food-shelves article{text-align:center;padding:8px 5px 12px;background:radial-gradient(ellipse at 50% 32%,#fffbed,#f3e7d0);border:1px solid #c9b991;border-radius:5px}
+.food-shelves img{width:min(100%,88px);height:76px;object-fit:contain}
+#food-shop article h3{font-size:19px}
+.food-shelves p{margin:2px 0 8px;color:#456548;font-size:13px}
+#food-shop button,#pack #eat-food{float:none;margin:0;padding:6px 12px;border:1px solid #8b734c;border-radius:4px;background:#284b3c;color:#fff4d9;cursor:pointer;font:600 13px/1.5 "Microsoft YaHei",sans-serif}
+#food-shop button:disabled,#pack #eat-food:disabled{background:#e5ddcb;color:#706859;cursor:default}
+#food-shop button:focus-visible,#pack #eat-food:focus-visible{outline:3px solid #bb8535;outline-offset:2px}
+.shop-bottom{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:4px 18px 15px;color:#385b45;font-size:13px;min-height:34px}
+#eat-food[hidden]{display:none}
+#meal-receipt:not(:empty){display:block;margin-top:8px;color:#375e48;font-size:13px}
+@media(max-width:460px){.food-shelves{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:6px}.food-shelves img{height:54px}#food-shop header{padding:8px 12px}}

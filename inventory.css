@@ -1,0 +1,21 @@
+#pack{width:min(834px,calc(100vw - 24px));border:1px solid #b49d6d;border-radius:9px;max-height:88dvh;padding:0;background:#f6efdf;color:#26392e;box-shadow:0 18px 85px #09130dcc}
+#pack .folio-heading{padding:15px 24px;gap:12px;background:linear-gradient(90deg,#163530 18%,#1e4036f0 60%,#172c25b0),url('assets/journal-lantern76.webp') center 62% / cover;border-bottom:3px double #b5a078}
+#pack .folio-heading img{width:53px;height:53px}#pack-title{font:600 28px/1.25 "Songti SC",SimSun,serif;letter-spacing:.16em}#pack-count{display:block;font:12px/1.6 "Microsoft YaHei",sans-serif;color:#dfd0b1;letter-spacing:.08em;margin-top:3px}
+.pack-content{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);min-height:348px}
+#pack #story-pack{box-sizing:border-box;min-width:0;margin:0;columns:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px;list-style:none;padding:22px;max-height:min(60dvh,510px);overflow:auto;scrollbar-width:thin;scrollbar-color:#bcad90 transparent;background:radial-gradient(ellipse at 20% 10%,#fcf8eb,#ede3cc)}
+#story-pack li{min-width:0}#story-pack button{box-sizing:border-box;position:relative;width:100%;height:100%;float:none;min-width:0;padding:4px 4px 6px;border:1px solid #d5c6a6;border-radius:5px;display:flex;flex-direction:column;align-items:center;gap:1px;background:#fcf6e8;color:#473c2e;cursor:pointer;font:500 12px/1.4 "Microsoft YaHei",sans-serif;box-shadow:0 2px 4px #4e391212}
+#story-pack button:hover{border-color:#988052;background:#fffaf0}#story-pack button[aria-pressed=true]{border-color:#456b58;box-shadow:inset 0 0 0 1px #456b58;background:#f5efdf;color:#254736}#story-pack button:focus-visible{outline:2px solid #a34c30;outline-offset:2px}
+#story-pack small{position:absolute;right:4px;top:4px;padding:1px 4px;background:#355746;color:#fff7df;border-radius:3px;font:11px/1.4 Georgia,serif}
+.pack-thumb,#pack-art{background-image:url('assets/pack-objects87.webp');background-repeat:no-repeat;background-size:600% 600%;aspect-ratio:1;mix-blend-mode:multiply}
+.pack-thumb{display:block;width:100%;max-width:82px}
+#pack-sheet{box-sizing:border-box;position:static;min-width:0;padding:16px 24px 23px;border-left:1px solid #cfc1a2;background:radial-gradient(ellipse at 50% 20%,#fffcf1,#f9f1df 77%);text-align:left}
+#pack-art{width:min(160px,78%);margin:0 auto 10px}
+.pack-meta{display:flex;align-items:center;justify-content:space-between;font:12px/1.5 "Microsoft YaHei",sans-serif;color:#776748}
+#pack-kind{padding:2px 7px;background:#f0e1cc;color:#864831;border:1px solid #d4b996;border-radius:2px}
+#pack-item-name{font:600 24px/1.4 "Songti SC",SimSun,serif;color:#273f34;margin:7px 0 6px}
+#pack-detail{font:14px/1.85 "Microsoft YaHei",sans-serif;color:#514535;margin:0}
+#pack-source{margin:13px 0 0;padding-top:9px;border-top:1px solid #d8c9ab;color:#695a42;font:12px/1.6 "Microsoft YaHei",sans-serif}
+#pack-tip{pointer-events:none;position:fixed;z-index:2;max-width:min(250px,80vw);padding:8px 12px;border:1px solid #ae9769;border-radius:4px;background:#233b31;color:#fff4d8;box-shadow:0 4px 12px #10271e40;font:13px/1.5 "Microsoft YaHei",sans-serif}
+#pack-tip[hidden]{display:none}
+@media(max-width:580px){.pack-content{display:block}#pack #story-pack{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px;max-height:36dvh}#pack .folio-heading{padding:9px 13px}#pack-sheet{border:0;border-top:1px solid #cebd9d;padding:16px;display:flow-root}#pack-art{width:94px;float:right;margin:0 0 8px 12px}#pack-source{clear:both}#pack-item-name{font-size:21px}}
+

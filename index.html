@@ -1,0 +1,150 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>京城 · 侠客行</title><link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="style-v3.css?v=141"><style>
+.palace-interior :is(#quest,#overview,#day,#npcstatus,aside details,.outdoor-control,#npc-labels){display:none}
+.free-cursor #world{cursor:default}
+#sound-toggle{margin-left:auto;white-space:nowrap}
+#day{margin-left:0}
+@media(max-width:760px){#sound-toggle{font-size:10px;padding:7px}}
+
+</style><link rel="stylesheet" href="character-panel.css?v=59"><link rel="preload" href="assets/opening69.webp" as="image" fetchpriority="high"><link rel="stylesheet" href="opening.css?v=104"><link rel="stylesheet" href="story76.css?v=143"><link rel="stylesheet" href="hud77.css?v=147"><body>
+<dialog id="opening" aria-label="京城侠客行">
+ <video muted playsinline preload="auto" poster="assets/opening69.webp" aria-label="京城侠客行，侠客望京、天仪流光开场动画"></video>
+ <div class="cover-display"><button id="cover-fullscreen" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏">
+<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>进入全屏</span>
+</button><span id="cover-fullscreen-note" role="status"></span></div>
+ <div class="intro-actions"><span role="status">正在载入京城…</span><button type="button" autofocus>跳过片头</button></div>
+</dialog><script src="fullscreen.js?v=68"></script><script src="opening.js?v=104"></script>
+<canvas id="world" tabindex="-1"></canvas>
+<button id="minimap" title="点击打开大地图"><canvas id="minicanvas" width="360" height="360"></canvas><span>京城舆图 · 点击展开</span></button>
+<header><span class="seal">京</span><div><h1>京城 · 侠客行</h1><small>晴日烟火 / 京城游记</small></div></header>
+<aside><span class="eyebrow">THE OLD CAPITAL</span><h2 id="district">前门长街</h2><p id="status">正在迎接侠客……</p><p id="npcstatus"></p><details><summary>街区地点 · 快速前往</summary><div id="places"></div></details></aside>
+<div id="hud-right">
+<section id="hero-card" aria-labelledby="hero-name"><button type="button" id="hero-rank" aria-label="查看侠客等级" aria-haspopup="dialog" aria-controls="rank-panel"><span id="hero-level">1</span><small>等级</small></button><div class="hero-portrait"><img id="hero-face" src="assets/portrait-hero58.webp" alt=""></div><div class="hero-account"><h2 id="hero-name">京城侠客</h2><dl>
+<div><dt>金钱</dt><dd><b id="hero-cash">—</b> 文</dd></div>
+<div><dt>名声</dt><dd id="hero-rep">—</dd></div>
+<div><dt>历练</dt><dd id="hero-xp">—</dd></div>
+<div><dt>饱食度</dt><dd id="hero-fullness">—</dd></div>
+</dl></div><dl class="hero-abilities"><div><dt>智力</dt><dd id="hero-wit">—</dd></div><div><dt>敏捷</dt><dd id="hero-agility">—</dd></div><div><dt>力量</dt><dd id="hero-power">—</dd></div></dl></section>
+<section id="quest"><span class="eyebrow">京城轶事 <b id="quest-count">0/8</b></span><h2 id="quest-title">灯火归京</h2><p id="quest-text">一盏花灯，牵起一城人情。</p><button id="open-journal">翻开游记</button> <button id="quest-map">查看舆图</button><p id="inventory"></p><button id="restart-story" hidden>重新体验故事</button></section></div>
+<dialog id="rank-panel" aria-labelledby="rank-title"><form method="dialog"><button aria-label="关闭等级">×</button></form>
+<h2 id="rank-title">侠客等级</h2><div class="rank-orbit"><strong id="rank-value">1</strong></div>
+<p id="rank-progress">0 / 100</p><progress id="rank-meter" aria-label="当前等级经验" max="100" value="0"></progress><p class="rank-source">完成主线或街坊差事，可获得经验。</p></dialog>
+<details id="play-help" open>
+ <summary id="play-help-toggle" aria-keyshortcuts="5" aria-controls="play-help-body" title="按 5 或点击，收起或展开玩法说明">
+  <span>玩法说明</span><kbd>5</kbd>
+ </summary>
+ <div id="play-help-body">
+  <p>按 <kbd>M</kbd> 查看任务地点，到委托人身旁按 <kbd>F</kbd> 交谈。接镖后，跟随游记指引交货。</p>
+  <dl>
+   <dt>移动</dt><dd><kbd>WASD</kbd> 行走 · <kbd>Shift</kbd> 跑步<br><kbd>空格</kbd> 跳跃</dd>
+   <dt>交互</dt><dd><kbd>F</kbd> 交谈、入座或上下马<br><kbd>G</kbd> 查看场所</dd>
+   <dt>招式</dt><dd><span id="attack-hint">左键出拳</span> · <span id="form-hint">Q 回风穿云</span></dd>
+   <dt>视角</dt><dd>移动鼠标环视 · 滚轮缩放<br><kbd>V</kbd> 切换视角 · 按住 <kbd>Ctrl</kbd> 自由鼠标</dd>
+   <dt>出行</dt><dd><kbd>1</kbd> 召马 · <kbd>2</kbd> 选择灵宠<br><kbd>R</kbd> 返回南门</dd>
+  </dl>
+ </div>
+</details>
+<footer id="view-tools" aria-label="视角控制"><button id="perspective" aria-keyshortcuts="V" aria-pressed="false">第三人称 V</button><button id="overview">鸟瞰 / 跟随</button></footer>
+<nav id="player-tools" aria-label="游戏快捷菜单"><div class="activity-tools"><button type="button" id="open-activities" aria-haspopup="dialog" aria-controls="activities"><img src="assets/hud-activities85.webp" alt=""><span>活动</span></button><button type="button" id="open-food-shop" aria-haspopup="dialog" aria-controls="food-shop" disabled><img src="assets/food-shop128.webp" alt=""><span>商店</span></button></div><div class="field-tools mount-tools">
+ <button type="button" id="summon-mount" disabled title="在身旁呼唤坐骑（1）" aria-keyshortcuts="1"><img src="assets/hud-mount78.webp" alt=""><span>召马 <kbd>1</kbd></span></button>
+ <button type="button" id="open-settings" aria-haspopup="dialog" aria-controls="game-settings" title="游戏设置"><img src="assets/hud-settings78.webp" alt=""><span>设置</span></button>
+ <button type="button" id="guide-toggle" aria-label="地面导视" aria-pressed="true" title="开启或关闭任务地面导视"><img src="assets/hud-guide84.webp" alt=""><span>导视开</span></button>
+ </div><div class="field-tools">
+ <button type="button" id="sound-toggle" aria-label="游戏声音" title="切换游戏声音" aria-pressed="true"><img src="assets/hud-sound77.webp" alt=""><span>声音开</span></button>
+ <button type="button" id="climate" title="四时天候" aria-label="四时天候" aria-haspopup="dialog" aria-controls="weather-panel"><img src="assets/hud-climate77.webp" alt=""><span>春 · 晴</span></button>
+ <button type="button" id="mapbtn" title="打开舆图（M）" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="map"><img src="assets/hud-map77.webp" alt=""><span>舆图 <kbd>M</kbd></span></button>
+ </div><div class="field-tools save-tools"><button type="button" id="open-companions" aria-label="灵宠" aria-keyshortcuts="2" aria-controls="companions" aria-haspopup="dialog" disabled><img src="assets/pet-emblem130.webp" alt=""><span>灵宠 <kbd>2</kbd></span></button><button type="button" aria-controls="save-panel" aria-haspopup="dialog" id="save-game" title="保存当前位置和游历进度" disabled><span class="save-scroll" aria-hidden="true"></span><span>存档</span></button></div><div class="character-tools">
+ <button id="open-pack" aria-haspopup="dialog" aria-controls="pack"><img src="assets/pack-icon58.webp" alt=""><span>背包</span></button>
+ <button id="open-characters" aria-haspopup="dialog" aria-controls="characters" disabled><img src="assets/characters-icon58.webp" alt=""><span>角色</span></button>
+<button type="button" id="open-equipment" aria-haspopup="dialog" aria-controls="equipment" disabled><img src="assets/armory-seal99.webp" alt=""><span>装备</span></button>
+ </div></nav>
+<link rel="stylesheet" href="activities.css?v=144"><link rel="stylesheet" href="companions.css?v=130">
+<dialog id="companions" aria-labelledby="pet-heading"><div class="folio-top"><h2 id="pet-heading">随行灵宠</h2><form method="dialog"><button>关闭</button></form></div>
+<div class="pet-list"><button class="pet-choice" data-pet="fox"><img src="assets/pet-fox130.webp" alt=""><strong>狐狸</strong><span>携带</span></button><button class="pet-choice" data-pet="deer"><img src="assets/pet-deer130.webp" alt=""><strong>灵鹿</strong><span>携带</span></button></div>
+<div class="pet-foot"><button data-pet=""><span>收起灵宠</span></button></div></dialog>
+<dialog id="save-panel" aria-labelledby="save-heading"><div class="folio-top"><h2 id="save-heading">游历存档</h2><form method="dialog"><button>关闭</button></form></div><div class="save-bar"><button id="new-record">新建存档</button><span id="save-feedback" role="status"></span></div><ul id="save-records"></ul></dialog>
+<dialog id="activities" aria-labelledby="activities-title">
+ <div class="event-bar">
+  <button type="button" id="back-activities" hidden>‹ 活动列表</button>
+  <h2 id="activities-title">京城活动</h2>
+  <button type="button" id="close-activities">返回京城</button>
+ </div>
+ <section id="activity-list" aria-label="选择活动">
+  <button class="event-cover" id="enter-touhu" type="button" data-entry="events/touhu/index.html" aria-labelledby="touhu-title" aria-describedby="touhu-summary">
+   <img src="assets/touhu-cover144.webp" alt="" loading="lazy" decoding="async">
+   <span class="event-caption"><strong id="touhu-title">庭院投壶</strong><span id="touhu-summary">荷亭下试五支箭，三中得彩。</span></span><span class="event-arrow" aria-hidden="true">→</span>
+  </button>
+  <button class="event-cover" id="enter-riddles" type="button" data-entry="events/lantern/index.html" aria-labelledby="riddle-title" aria-describedby="riddle-summary">
+   <img src="assets/lantern-invitation85.webp" alt="" loading="lazy" decoding="async">
+   <span class="event-caption"><strong id="riddle-title">灯市寻谜</strong><span id="riddle-summary">长廊三十盏灯，各藏一则谜。</span></span><span class="event-arrow" aria-hidden="true">→</span>
+  </button>
+ </section>
+</dialog>
+<dialog id="game-settings" class="player-panel" aria-labelledby="settings-title">
+ <div class="folio-heading"><img src="assets/hud-settings78.webp" alt=""><h2 id="settings-title">游戏设置</h2><form method="dialog"><button aria-label="关闭设置">×</button></form></div>
+ <form id="preferences-form">
+  <label for="setting-name">侠客姓名</label>
+  <input id="setting-name" maxlength="12" autocomplete="off" aria-describedby="name-hint">
+  <small id="name-hint">最多 12 个字，留空沿用当前角色的称呼。</small>
+  <div class="setting-range"><label for="setting-volume">游戏音量</label><output for="setting-volume"></output><input id="setting-volume" type="range" min="0" max="100" step="1"></div>
+  <div class="setting-range"><label for="setting-look">视角灵敏度</label><output for="setting-look"></output><input id="setting-look" type="range" min="50" max="200" step="5"></div>
+  <div class="setting-range"><label for="guide-size">地面导视大小</label><output for="guide-size"></output><input id="guide-size" type="range" min="50" max="140" step="1"></div>
+  <div class="setting-range"><label for="guide-transparency">地面导视透明度</label><output for="guide-transparency"></output><input id="guide-transparency" type="range" min="0" max="100" step="1"></div>
+  <div class="setting-range"><label for="guide-density">地面导视密集度</label><output for="guide-density"></output><input id="guide-density" type="range" min="50" max="200" step="5" aria-describedby="density-ends"><small id="density-ends"><span>稀疏</span><span>紧密</span></small></div>
+  <div id="guide-preview" aria-hidden="true"></div>
+  <label class="labels-option" for="setting-labels">显示街坊姓名<input id="setting-labels" type="checkbox"></label>
+  <div class="settings-actions"><button type="button" id="setting-defaults">恢复默认</button><button type="submit">保存设置</button></div>
+ </form>
+</dialog>
+<link rel="stylesheet" href="inventory.css?v=87">
+<link rel="stylesheet" href="food-shop.css?v=128">
+<dialog id="food-shop" aria-labelledby="food-shop-title">
+<header><img src="assets/food-shop128.webp" alt=""><div><h2 id="food-shop-title">京城市肆</h2><span>钱袋　<output></output></span></div><form method="dialog"><button aria-label="关闭商店">关闭</button></form></header>
+<div class="food-shelves"></div><div class="shop-bottom"><span id="shop-feedback" role="status"></span><button type="button" id="shop-to-pack">打开背包</button></div>
+</dialog>
+<dialog id="pack" class="player-panel" aria-labelledby="pack-title">
+ <div class="folio-heading"><img src="assets/pack-icon58.webp" alt=""><div><h2 id="pack-title">随身行囊</h2><span id="pack-count"></span></div><form method="dialog"><button aria-label="关闭背包">×</button></form></div>
+ <div class="pack-content"><ul id="story-pack" aria-label="随身物品"></ul>
+ <section id="pack-sheet" aria-live="polite" aria-labelledby="pack-item-name"><div id="pack-art" aria-hidden="true"></div><div class="pack-meta"><span id="pack-kind"></span><span id="pack-quantity"></span></div><h3 id="pack-item-name"></h3><p id="pack-detail"></p><p id="pack-source"></p><button id="eat-food" type="button" hidden>食用</button><output id="meal-receipt" aria-live="polite"></output></section></div>
+ <div id="pack-tip" role="tooltip" hidden></div>
+</dialog>
+<link rel="stylesheet" href="equipment.css?v=99">
+ <dialog id="equipment" aria-labelledby="armory-title">
+ <header><img src="assets/armory-seal99.webp" alt=""><h2 id="armory-title">装备栏</h2><form method="dialog"><button aria-label="关闭装备栏">×</button></form></header>
+ <div class="armory-grid" role="group" aria-label="选择兵器">
+ <button class="armory-card" data-weapon="jian" aria-pressed="true"><img src="assets/armory-jian107.webp" alt=""><span><strong>照水</strong><small>长剑</small></span></button>
+ <button class="armory-card" data-weapon="spear" aria-pressed="false"><img src="assets/armory-spear99.webp" alt=""><span><strong>朱缨</strong><small>长枪</small></span></button>
+ </div><section class="armory-notes"><h3 data-title></h3><p data-description></p></section>
+ <div class="armory-actions"><span role="status"></span><button type="button" data-remove>卸下</button><button type="button" title="装备所选兵器" data-apply>装备</button></div>
+ </dialog>
+ <dialog id="characters" class="player-panel" aria-labelledby="characters-title">
+ <div class="folio-heading"><img src="assets/characters-icon58.webp" alt=""><h2 id="characters-title">角色</h2><form method="dialog"><button aria-label="关闭角色">×</button></form></div>
+ <div class="skin-options">
+  <button data-skin="hero" aria-pressed="true"><img src="assets/portrait-hero58.webp" alt=""><span>原主角</span></button>
+  <button data-skin="white" aria-pressed="false"><img src="assets/portrait-xkx137.webp" alt=""><span>江湖侠客</span></button>
+  <button data-skin="guard" aria-pressed="false"><img src="assets/portrait-guard58.webp" alt=""><span>城门士兵</span></button>
+ </div><p role="status">已选用原主角</p>
+</dialog>
+<button id="fullscreen" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏">
+<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>全屏</span>
+</button>
+<section id="combat-target" aria-label="受击目标" hidden>
+ <div class="combat-heading"><strong id="combat-name"></strong><span id="combat-change"></span><span id="combat-hp"></span></div>
+ <div id="combat-meter" role="progressbar" aria-label="目标气血" aria-valuemin="0"><i></i><b></b></div>
+</section>
+<div id="prompt"></div><div id="toast"></div><div id="npc-labels"></div>
+<dialog id="weather-panel" class="player-panel" aria-labelledby="climate-title">
+ <div class="folio-heading"><img src="assets/hud-climate77.webp" alt=""><h2 id="climate-title">四时天候</h2><form method="dialog"><button aria-label="关闭天候">×</button></form></div>
+ <div class="climate-settings">
+ <label>季节<select id="season"><option>春</option><option>夏</option><option>秋</option><option>冬</option></select></label>
+ <label>天气<select id="weather"><option>晴</option><option>雨</option><option>雪</option></select></label>
+ <label>时段<select id="period"><option value="dawn">晨曦</option><option value="day" selected>白昼</option><option value="dusk">黄昏</option><option value="night">夜晚</option></select></label>
+ <label class="cycle-switch"><input type="checkbox" id="season-cycle" checked> 自动流转</label><p>二十分钟一日，白昼十五分钟。降雨可手动开启。手动选择后可在此恢复自动流转。</p>
+ </div></dialog>
+<dialog id="detail"><button id="close">关闭 ×</button><h2 id="title"></h2><p id="desc"></p><img id="reference"><p class="note">建筑参考资料</p></dialog>
+<dialog id="map"><div class="atlas-heading"><h2>京城舆图</h2><button id="closemap" aria-label="关闭舆图">关闭 ×</button></div><canvas id="bigcanvas" width="1254" height="1254"></canvas><div class="atlas-key"><strong id="atlas-target" hidden></strong><span><i class="atlas-you"></i>你</span><span><i class="atlas-job"></i>任务</span><span><i class="atlas-local"></i>街坊</span></div><p class="atlas-help">滚轮缩放 · 拖动查看 · 点击道路前往</p></dialog>
+<dialog id="story-journal" aria-labelledby="journal-heading"><div class="journal-picture"><form method="dialog"><button aria-label="合上游记">合上 ×</button></form></div><div class="journal-paper"><p class="eyebrow">京城游记</p><h2 id="journal-heading"></h2><p id="journal-now"></p><button id="journal-main">追踪主线</button><button type="button" id="cancel-main" hidden>取消主线任务</button><button type="button" id="load-manual">读取手动存档</button><p id="journal-purse"></p><p id="journal-skills"></p><section class="escort-ledger" aria-labelledby="escort-heading"><h3 id="escort-heading">京畿镖局 · 镖单簿</h3><ol id="escort-orders"></ol><button id="take-escort" type="button" hidden>补接镖单</button></section><h3>街坊托付</h3><div id="journal-jobs"></div><details><summary>随身凭物</summary><ul id="journal-items"></ul></details><details><summary>近日经历</summary><ul id="journal-log"></ul></details></div></dialog>
+<link rel="stylesheet" href="npc-chat.css?v=86">
+<button id="street-chat" aria-label="街谈，和附近人物交谈或查看记录"><img src="assets/jade-listening-bell82.webp" alt=""><span>街谈</span></button>
+<dialog id="street-log" aria-labelledby="street-log-title"><div class="chat-head"><img class="chat-bell" src="assets/jade-listening-bell82.webp" alt=""><h2 id="street-log-title">最近交谈</h2><button id="street-log-close" aria-label="关闭交谈记录">×</button></div><p id="street-empty">走近街坊，按 F 或点「街谈」开口。</p><ol id="street-record"></ol></dialog>
+<dialog id="talk" aria-labelledby="talk-title"><div class="chat-head"><span id="talk-seal" aria-hidden="true"></span><div class="speaker-id"><p id="talk-role"></p><p id="talk-name"></p></div><button id="talk-close" aria-label="结束交谈">×</button></div><h2 id="talk-title"></h2><p id="chat-last" hidden></p><p id="talk-text" aria-live="polite"></p><button id="talk-action">继续</button><div id="story-choices"></div><div id="chat-tools"><button type="button" id="chat-replay">再听一遍</button><button type="button" id="chat-history">交谈记录</button><span id="chat-state" role="status"></span></div><form id="chat-form"><input id="chat-input" maxlength="160" autocomplete="off" placeholder="想问点什么？" aria-label="对 NPC 说"><button id="chat-mic" type="button" aria-pressed="false" title="通过浏览器语音服务听写，确认后发送">听写</button><button type="submit">发送</button></form></dialog>
+<script type="module" src="game-v3.js?v=148"></script></body></html>

@@ -1,0 +1,120 @@
+import * as T from 'three';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
+
+// Lamps follow the streets, with additional pairs at civic buildings and courtyard entrances.
+export async function installNightLamps(scene,city,portals){
+ const silk=await new T.TextureLoader().loadAsync('assets/plum-silk75.webp');
+ silk.colorSpace=T.SRGBColorSpace;silk.wrapS=T.RepeatWrapping;silk.repeat.x=4;silk.anisotropy=4;
+ const anchors=[],layout=[];
+ // Reserve the walking axis all the way through each gate and back to the foot of each stair.
+ const approaches=portals.map(p=>({x:p.back[0],z:p.back[1],yaw:p.returnYaw??Math.PI,half:1.95,depth:6}));
+ for(const g of city.mapGates)approaches.push({...g,half:3.65,depth:g.offset+4});
+ const feet=[[0,0],[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]];
+ function footing(x,z){
+  if(approaches.some(a=>{
+   const dx=x-a.x,dz=z-a.z,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
+   return Math.abs(c*dx-s*dz)<a.half && Math.abs(s*dx+c*dz)<a.depth;
+  }))return null;
+  if([...city.watchPosts,...city.campPosts,...city.seats].some(p=>Math.hypot(x-p.x,z-p.z)<1.35))return null;
+  if(anchors.some(p=>Math.hypot(x-p.x,z-p.z)<2.2))return null;
+  const y=city.groundAt(x,z);
+  if(!Number.isFinite(y)||city.weather.covered(x,z)||feet.some(([a,b])=>city.blocked(x+a,z+b,.05)||Math.abs(city.groundAt(x+a,z+b)-y)>.075))return null;
+  return new T.Vector3(x,y,z);
+ }
+ function group(name,points){
+  if(points.some(p=>!p))return false;
+  layout.push({name,start:anchors.length,count:points.length});anchors.push(...points);return true;
+ }
+ // The bounds follow the four edges of each open court, inside the surrounding buildings.
+ const estate=city.venues.find(v=>v.name==='宅院');
+ const courts=[
+  ['会街别院',92,121,181.5,208.5],['会街军营',-133,-104,199.5,226.5],
+  ['青羊宫',-11.2,11.2,-204.5,-185.5],['含元殿前庭',-34,34,-44,-31],
+  ['南郊佛殿前庭',-4.2,13.6,502.6,519],
+ ];
+ if(estate)courts.push(['宅院',estate.x-11.2,estate.x+11.2,estate.z+9.7,estate.z+16.5]);
+ for(const [name,left,right,back,front] of courts){
+  const corners=[];
+  for(const x of [left,right])for(const z of [back,front]){
+   const inwardX=x===left?1:-1,inwardZ=z===back?1:-1;
+   let point=null;
+   for(const inset of [0,.45,.9,1.4,1.9,2.4]){
+    point=footing(x+inwardX*inset,z+inwardZ*inset);
+    if(point)break;
+   }
+   corners.push(point);
+  }
+  group(name+'四角',corners);
+ }
+ function flank(name,x,z,yaw,width,depths=[0,.65,1.3,-.65]){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(const depth of depths)for(const extra of [0,.6,1.2,1.8,2.4]){
+   const pair=[-1,1].map(side=>footing(x+c*(width+extra)*side+s*depth,z-s*(width+extra)*side+c*depth));
+   if(group(name,pair))return;
+  }
+ }
+ for(const g of city.mapGates){
+  // These two southern gates have their level stone aprons beside the portal itself.
+  const apron=g.name==='南郊西门'?-.5:g.name==='南郊南门'?.5:null;
+  const depth=apron??g.offset+.85;
+  flank(g.name,g.x+Math.sin(g.yaw)*depth,g.z+Math.cos(g.yaw)*depth,g.yaw,apron===null?5.4:4,[0,1,2,3,4,5,6,8,-1,-2]);
+ }
+ for(const p of portals){
+  if(p.name==='天机阁')continue; // The narrow tower landings share the palace forecourt lighting.
+  const yaw=p.returnYaw??Math.PI;
+  const apron=p.name==='皇宫内殿'?-8:p.name==='南郊佛殿'?-2.5:0;
+  const width=p.name==='皇宫内殿'?4:p.name==='南郊佛殿'?4.5:3.45;
+  flank(p.name,p.back[0]+Math.sin(yaw)*apron,p.back[1]+Math.cos(yaw)*apron,yaw,width,[0,.65,1.3,-.65,2.1,3.1,4]);
+ }
+ for(const v of city.venues.filter(v=>v.name==='会街别院'||v.name==='会街军营'||v.name==='青羊宫')){
+  flank(v.name+'院门',v.entry.x,v.entry.z,v.yaw,5.4);
+ }
+ // Pavements along the market and the connecting commercial street, away from intersections.
+ for(const z of [72,88,103,127,173,188,209,227])flank('市街路肩',0,z,0,7.72);
+ const metal=new T.MeshStandardMaterial({color:0x563c2b,metalness:.38,roughness:.55});
+ const paper=new T.MeshStandardMaterial({map:silk,emissiveMap:silk,emissive:0xffcc85,roughness:.93,emissiveIntensity:0});
+ const lamp=new T.Group();lamp.name='京城街灯';lamp.userData.anchors=anchors;lamp.userData.layout=layout;scene.add(lamp);
+ function batch(geometry,material,height){
+  const mesh=new T.InstancedMesh(geometry,material,anchors.length);
+  const m=new T.Matrix4();anchors.forEach((v,i)=>mesh.setMatrixAt(i,m.makeTranslation(v.x,v.y+height,v.z)));lamp.add(mesh);
+ }
+ batch(new T.CylinderGeometry(.095,.15,2.25,8),metal,1.125);
+ batch(new T.CylinderGeometry(.31,.22,.14,8),metal,2.26);
+ batch(new T.CylinderGeometry(.31,.26,.65,8,1,true),paper,2.64);
+ const ribParts=[];
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  const start=new T.Vector3(.263*Math.sin(a),-.325,.263*Math.cos(a));
+  const end=new T.Vector3(.315*Math.sin(a),.325,.315*Math.cos(a));
+  const rib=new T.CylinderGeometry(.012,.012,start.distanceTo(end),5);
+  rib.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),end.clone().sub(start).normalize()));
+  const middle=start.lerp(end,.5);rib.translate(middle.x,middle.y,middle.z);ribParts.push(rib);
+ }
+ const rim=new T.CylinderGeometry(.316,.314,.036,8);rim.translate(0,.304,0);ribParts.push(rim);
+ const lower=new T.CylinderGeometry(.275,.27,.032,8);lower.translate(0,-.30,0);ribParts.push(lower);
+ batch(mergeGeometries(ribParts),metal,2.64);ribParts.forEach(g=>g.dispose());
+ const cap=new T.LatheGeometry([[.39,0],[.415,.024],[.31,.048],[.18,.105],[.075,.19],[.045,.235]].map(p=>new T.Vector2(...p)),8);
+ batch(cap,metal,2.966);
+ batch(new T.SphereGeometry(.065,8,6),metal,3.23);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(32,32,0,32,32,32);
+ grad.addColorStop(0,'rgba(255,211,130,.78)');grad.addColorStop(.32,'rgba(255,166,74,.39)');grad.addColorStop(1,'rgba(255,145,60,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
+ const halo=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1});
+ batch(new T.PlaneGeometry(3.4,3.4).rotateX(-Math.PI/2),halo,.025);
+ const lights=Array.from({length:3},()=>{const l=new T.PointLight(0xffcf9c,0,14,2);scene.add(l);return l;});
+ const previous=city.blocked;
+ const cells=new Map(),cell=(i,j)=>i+','+j;
+ for(const a of anchors)for(let i=Math.floor((a.x-.24)/4);i<=Math.floor((a.x+.24)/4);i++)
+  for(let j=Math.floor((a.z-.24)/4);j<=Math.floor((a.z+.24)/4);j++){
+   const k=cell(i,j);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(a);
+  }
+ city.blocked=(x,z,...args)=>Boolean(cells.get(cell(Math.floor(x/4),Math.floor(z/4)))?.some(a=>Math.abs(x-a.x)<.24&&Math.abs(z-a.z)<.24))||previous(x,z,...args);
+ let tile='',near=[];
+ return function illuminate(night,p,inside){
+  paper.emissiveIntensity=.04+night*1.48;halo.opacity=night*.16;
+  const id=Math.floor(p.x/3)+','+Math.floor(p.z/3);
+  if(tile!==id){tile=id;near=anchors.slice().sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p)).slice(0,3);}
+  lights.forEach((light,i)=>{const a=near[i];if(!a)return;light.position.copy(a);light.position.y+=2.63;
+   light.intensity=inside?0:night*34*(1-T.MathUtils.smoothstep(a.distanceTo(p),8,17));});
+ };
+}

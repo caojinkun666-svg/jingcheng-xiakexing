@@ -1,0 +1,43 @@
+#street-chat{position:fixed;z-index:2;left:clamp(8px,1.4vw,22px);top:51%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:30px;border:1px solid #bbaa7c;background:#162b27ed;color:#fff1d2;box-shadow:0 3px 14px #09141070;font:600 13px/1.2 "Microsoft YaHei",sans-serif}
+#street-chat img,.chat-bell{display:block;width:35px;height:35px;border-radius:50%;object-fit:cover}
+#talk,#street-log{position:fixed;inset:auto auto auto clamp(8px,1.4vw,22px);top:50%;transform:translateY(-50%);margin:0;width:min(328px,calc(100vw - 20px));max-height:min(76dvh,540px);overflow:auto;padding:15px;color:#26382e;background:linear-gradient(135deg,#fff7e3,#ede1c7 85%);border:1px solid #967a4f;border-top:3px solid #567765;border-radius:5px;box-shadow:0 10px 36px #101b1c65;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+#talk::backdrop,#street-log::backdrop{background:linear-gradient(90deg,#101d1f35,transparent 65%)}
+#talk [hidden],#street-log [hidden]{display:none!important}
+.chat-head{display:flex;align-items:center;gap:8px}.chat-head .chat-bell{width:32px;height:32px;flex:none}
+#talk #talk-name,#street-log h2{margin:0;color:#294c40;letter-spacing:.4px;font-size:14px;font-weight:700;line-height:1.4}
+#talk #talk-close,#street-log-close{margin-left:auto;align-self:flex-start;float:none;border:0;background:transparent;color:#594834;font-size:18px;line-height:24px;padding:0 4px}
+#talk #talk-title{margin:12px 0 5px;font:600 17px/1.45 "SimSun",serif;letter-spacing:1px}
+#talk #talk-text{margin:4px 0 10px;font-size:14px;line-height:1.72}
+#talk #story-choices{gap:5px;margin-top:5px}
+#talk #talk-action,#talk #story-choices button{min-width:0;min-height:28px;padding:4px 9px;font-size:12px;line-height:1.5;text-align:left}
+#talk #talk-action{background:#284b40}
+#chat-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 5px;border-top:1px solid #b3a182;padding-top:7px}
+#talk #chat-tools button{border:none;background:transparent;font-size:12px;font-weight:600;line-height:1.5;color:#375b4d;padding:4px 0}
+#chat-state{font-size:11px;color:#70532b;margin-left:auto}
+#chat-form{display:flex;gap:5px;align-items:center;margin:0}
+#chat-input{min-width:0;flex:1;border:1px solid #aa9776;border-radius:3px;background:#fffbf1;color:#202b27;padding:7px;font-size:13px;font-family:inherit;line-height:1.4}
+#talk #chat-form button{font-size:12px;color:#fff4d8;background:#305448;padding:7px;border:1px solid #315646}
+#talk #chat-form #chat-mic{background:transparent;color:#3c5448}
+#talk #chat-form #chat-mic[aria-pressed=true]{background:#94432e;color:white}
+#chat-last{margin:8px 0 4px;text-align:right;font-size:12px;color:#5a5747;overflow-wrap:anywhere}
+#street-record{padding:0 3px 0 0;max-height:48vh;overflow:auto;list-style:none;margin:9px 0 0}
+#street-record li{font-size:13px;line-height:1.65;padding:7px 0;border-top:1px solid #cabb98;overflow-wrap:anywhere}
+#street-record b{display:block;font-size:12px;color:#426356}
+@media(max-height:540px){#street-chat{left:8px;top:54%}#street-chat span{display:none}#street-chat{padding:3px}#talk,#street-log{max-height:91dvh}}
+#talk{inset:auto auto auto clamp(10px,2.5vw,44px);top:50%;width:min(382px,calc(100vw - 20px));max-height:86dvh;padding:0 22px 17px;overflow:auto;border:1px solid #b59b70;border-radius:8px;background:#faf4e7;color:#302b24;box-shadow:0 16px 58px #07160f73;scrollbar-width:thin}
+#talk::backdrop{background:linear-gradient(90deg,#121f1b50,transparent 64%)}
+#talk .chat-head{margin:0 -22px 17px;padding:16px 17px 15px;gap:12px;color:#fff2d3;border-bottom:2px solid #ba9c66;background:linear-gradient(90deg,#142e29 4%,#193b32e8 55%,#2438305e),url('assets/journal-lantern76.webp') center 56% / cover}
+#talk-seal{flex:none;display:grid;place-items:center;width:43px;height:46px;background:#8e4030;color:#fff1d6;border:3px double #dcb683;border-radius:5px;font:600 28px/1 KaiTi,STKaiti,serif;transform:rotate(-3deg)}
+#talk .speaker-id{min-width:0}#talk #talk-role{color:#decea9;font:12px/1.4 "Microsoft YaHei",sans-serif;margin:0 0 2px;letter-spacing:.1em}
+#talk #talk-name{color:#fff4d7;font:600 21px/1.3 SimSun,serif;letter-spacing:.08em}
+#talk #talk-close{margin-left:auto;color:#fff6d8;background:#142c28d9;border:1px solid #c6b28b77;border-radius:50%;width:30px;height:30px;padding:0}
+#talk #talk-title{font:600 22px/1.4 SimSun,serif;letter-spacing:.04em;margin:0 0 9px}
+#talk #talk-text{color:#3c382e;font-size:15px;line-height:1.85;margin:0 0 16px;overflow-wrap:anywhere}
+#talk #talk-action,#talk #story-choices button{display:block;width:100%;border-radius:4px;min-height:34px;text-align:left;padding:7px 12px;font:500 14px/1.5 "Microsoft YaHei",sans-serif}
+#talk #talk-action{background:#244b40;color:#fff4da;border:1px solid #254e40}
+#talk #story-choices{display:grid;margin-top:6px;gap:5px}#talk #story-choices:empty{display:none}
+#talk #story-choices button{color:#514533;background:#f3ebd9;border:1px solid #d4c6a9}#talk #story-choices button:hover{background:#e8dec7}#talk #talk-action:hover{background:#31634e}
+#talk #chat-tools{margin-top:15px;border-color:#dacdb5;gap:15px}#talk #chat-input{background:#fffdf6}
+#talk #chat-form button{border-radius:4px}#talk #chat-mic:disabled{opacity:.55}
+@media(max-width:550px){#talk{inset:auto 8px 9px;top:auto;transform:none;width:calc(100vw - 16px);max-height:76dvh}}
+

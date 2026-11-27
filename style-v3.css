@@ -1,0 +1,32 @@
+header{left:242px;top:24px}header h1{font-size:23px}header small{font-size:10px}#minimap{position:absolute;left:18px;top:18px;width:194px;padding:5px;background:#30362ae6;border:1px solid #cfb987;box-shadow:0 5px 22px #0004;overflow:hidden}#minicanvas{display:block;width:182px;height:182px}#minimap span{display:block;padding:7px 0 3px;font-size:11px;letter-spacing:2px}aside{top:244px;left:18px;width:194px;padding:15px}aside h2{font-size:20px}aside p{margin:6px 0}details{font-size:11px;line-height:1.8}summary{cursor:pointer;color:#d9c18e}#places{max-height:220px;overflow:auto;margin-top:8px}#quest{position:absolute;right:24px;top:110px;width:255px;background:#2b3328e8;border:1px solid #c2aa7c77;padding:20px;box-shadow:0 5px 24px #0002}#quest h2{font-size:21px;margin:10px 0}#quest p{font-size:12px;line-height:1.9;color:#eadabf}#quest-count{float:right;color:#f4cc7f;font-size:11px;letter-spacing:0}#quest-map{font-size:11px;padding:7px 12px}#inventory{font-size:10px!important;color:#b4bba0!important;max-height:95px;overflow:auto}#map{width:min(83vh,780px);max-height:96vh;padding:18px}#map h2{font-size:20px;margin:8px 0}#map p{font-size:11px;margin:6px 0}#bigcanvas{width:100%;height:auto;display:block;cursor:crosshair}.maplegend{color:#796b4a}#talk{width:min(640px,88vw);padding:32px;background:#f0e5cd;border:1px solid #a88d5f}#talk-name{font-size:12px;color:#826541;letter-spacing:2px}#talk-title{font-size:25px;margin:20px 0}#talk-text{font-size:16px;line-height:2.1;clear:both;min-height:105px}#talk-action{float:none;margin-top:14px;min-width:160px;background:#5a4934}#talk-close{font-size:11px}#toast{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:#233025ed;border:1px solid #d0b786;padding:11px 20px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.visible{opacity:1}#npc-labels{position:fixed;inset:0;pointer-events:none}.npc-label{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;background:#293126d9;border:1px solid #aeac8a90;border-radius:3px;font-size:11px;white-space:nowrap;box-shadow:0 2px 6px #0005}.npc-label.quest-target{color:#ffe0a0;border-color:#d9ad62}footer{font-size:10px;gap:20px}#prompt{font-size:12px;white-space:nowrap}#npcstatus{color:#d8bb83} @media(max-width:900px){#quest{width:205px;right:12px;padding:13px}header{left:222px;right:12px}header h1{font-size:18px}header .seal{display:none}header small{display:none}}@media(max-width:650px){#minimap{width:142px;left:8px;top:8px}#minicanvas{width:130px;height:130px}#minimap span{font-size:8px}header{left:165px;top:14px}header h1{font-size:16px;letter-spacing:2px}#day{display:none}#mapbtn{font-size:10px;padding:7px}aside{left:8px;top:177px;width:142px;padding:10px}#quest{top:77px;width:175px;right:8px}#quest h2{font-size:17px}#quest p{font-size:11px}#inventory{display:none}footer{left:8px;right:8px;bottom:8px;padding:8px;gap:8px}#prompt{bottom:105px;font-size:11px}}
+
+#minimap{width:97px;padding:3px}#minicanvas{width:89px;height:89px}#minimap span{font-size:7px;letter-spacing:0;padding:3px 0}aside{top:142px}header{left:136px}
+
+aside{transform:scale(.5);transform-origin:top left}#quest{transform:scale(.5);transform-origin:top right}footer{left:25%;right:25%;transform:scale(.5);transform-origin:bottom center;width:100%;margin-left:-25%;}header h1{font-size:18px}
+#fullscreen{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));height:48px;min-width:100px;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px;background:#382b1a;color:#ffedc4;border:2px solid #e3c38a;border-radius:6px;box-shadow:0 3px 12px #0009;font:600 16px "Microsoft YaHei",sans-serif;z-index:20;cursor:pointer}
+#fullscreen:hover,#fullscreen:focus-visible{color:white;border-color:#ffe1a3}
+#map .atlas-nav{display:flex;justify-content:center;align-items:center;gap:9px;margin:8px 0}#map .atlas-nav select{padding:6px 28px 6px 12px;background:#f0e2c4;color:#352d23;border:1px solid #957c57;border-radius:3px;font:inherit}#map .atlas-nav button[hidden]{display:none}#map #bigcanvas{margin:0 auto;height:auto;box-shadow:0 0 0 1px #9b8768}#map .maplegend{margin-top:9px}
+#map{box-sizing:border-box;width:min(83vh,780px,calc(100vw - 20px));max-width:calc(100vw - 20px)}
+
+#map{width:min(960px,calc(100vw - 18px));padding:clamp(10px,2vh,22px)}
+#map .atlas-nav{flex-wrap:wrap;gap:6px}
+#map .atlas-nav button{float:none;padding:5px 10px;min-height:32px}
+#map .atlas-nav button:disabled{opacity:.48;cursor:default}
+#map #bigcanvas{touch-action:none;max-width:100%}
+#map p{font-size:13px}
+#map{color:#2c392f;background:#f4ecd8;border:1px solid #b89b63;border-radius:8px;box-shadow:0 18px 65px #161c1bc9;overflow:auto}
+#map .atlas-heading{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:55px;padding:6px 12px;background:#eae0c5 url("assets/atlas-heading141.webp") center center/cover;border-bottom:1px solid #b69864}
+#map .atlas-heading h2{font-family:"STKaiti","KaiTi",serif;font-size:clamp(23px,3vh,30px);letter-spacing:.14em;color:#243f37;text-shadow:0 1px #fff8}
+#map #closemap{float:none;background:#f7f0ddde;color:#334339;border:1px solid #aa976d;border-radius:4px;padding:5px 10px}
+#map .atlas-nav{justify-content:flex-start;gap:5px;margin:9px 0}
+#map .atlas-nav button,#map .atlas-nav select{color:#35453b;background:#efe5ce;border:1px solid #b8a17c;border-radius:4px}
+#map .atlas-nav select{margin-right:auto;max-width:52%;min-height:32px}
+#map .atlas-key{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 12px;font:600 12px "Microsoft YaHei",sans-serif;margin-top:10px}
+#map .atlas-key strong{color:#6b380d;margin-right:auto}
+#map .atlas-key span{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+#map .atlas-key i{width:10px;height:10px;display:inline-block}
+#map .atlas-you{background:#298580;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
+#map .atlas-job{background:url("assets/quest-pin141.webp") center/contain no-repeat;transform:scale(1.5)}
+#map .atlas-local{background:#ad684a;border:1px solid #59442f;border-radius:50%}
+#map p.atlas-help{color:#685f4e;text-align:center;font-size:11px;margin:8px 0 0}
+@media(max-height:500px){#map .atlas-heading{min-height:35px}#map .atlas-heading h2{font-size:20px}#map .atlas-nav{margin:4px 0}}
