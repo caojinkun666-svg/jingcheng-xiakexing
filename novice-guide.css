@@ -1,0 +1,34 @@
+#novice-guide {
+  box-sizing:border-box;
+  padding:10px 12px 11px;
+  border-top:1px solid #bda37060;
+  max-height:calc(100dvh - 225px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+#novice-guide[hidden],#novice-guide button[hidden],.novice-active #play-help-body,
+body:has(dialog[open]) #play-help.novice-active {display:none}
+.novice-progress {display:flex;align-items:center;gap:9px;margin:0 0 6px}
+.novice-track {height:3px;flex:1;overflow:hidden;border-radius:2px;background:#8b997455}
+.novice-track i {display:block;height:100%;background:#e9c987;transition:width .22s ease-out}
+.novice-count {font:600 12px/1.25 "Microsoft YaHei",sans-serif;color:#ebcea1;font-variant-numeric:tabular-nums}
+#novice-guide h2 {margin:0 0 4px;color:#fff2d8;font:600 17px/1.4 "Songti SC","SimSun",serif}
+#novice-guide p {margin:0;color:#f7efe2;font:inherit;line-height:1.55}
+.novice-actions {margin:9px 0 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#novice-guide button {color:#f7e8cb;border:1px solid #aa966db3;border-radius:3px;padding:4px 9px;background:#28392f;font:13px/1.4 "Microsoft YaHei",sans-serif;cursor:pointer}
+#novice-guide button:hover {background:#394d3e}
+#novice-guide button:focus-visible,#novice-replay:focus-visible {outline:2px solid #ffe2a3;outline-offset:2px}
+#novice-next {margin-left:auto}
+body:has(#play-help.novice-map-step[open]):not(:has(dialog[open])) #mapbtn {outline:2px solid #f0c979;outline-offset:1px}
+#preferences-form .novice-setting-tools {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;
+}
+#novice-replay {color:#224932;background:#fffaed;border:1px solid #a19775;padding:4px 10px}
+.novice-setting-tools a {color:#315842;font:500 14px/1.6 "Microsoft YaHei",sans-serif;text-underline-offset:3px}
+
+@media(max-width:560px) {
+  #novice-guide {padding:7px 9px;max-height:clamp(65px,min(calc(51dvh - var(--guide-top) - 50px),calc(100dvh - var(--guide-top) - 390px)),215px)}
+  #novice-guide h2 {font-size:15px}
+}
+@media(prefers-reduced-motion:reduce) {.novice-track i {transition:none}}

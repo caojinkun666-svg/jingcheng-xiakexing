@@ -1,6 +1,7 @@
 import {setupActivities} from './activities.js?v=144';
 import {createNpcChat} from './npc-chat.js?v=145';
 import {createQuestGuide} from './quest-guide.js?v=147';
+import {setupNoviceGuide} from './novice-guide.js?v=1';
 import {preferences, setupPreferences} from './settings.js?v=84';
 import {winePortal} from './wine-room.js?v=81';
 import {towerDoors} from './tianji.js?v=74';
@@ -65,6 +66,7 @@ const chat=createNpcChat({nearby:()=>!entering&&!sitting&&!mount?.active&&!overv
  volume:()=>$('#sound-toggle').getAttribute('aria-pressed')==='true'?preferences.volume/100:0,clearKeys:()=>keys.clear()});
 setupActivities(()=>keys.clear());
 setupPreferences(sound,()=>keys.clear(),toast);
+const noviceGuide=setupNoviceGuide();
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3500);}
 let weatherSystem,updateRelief;
 let portals=[],currentPortal=null,room=null,entering=false,doorArmed=true;
@@ -171,6 +173,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
    if(room)leaveInterior(true);else teleport(0,133.9);
    mount?.home();yaw=0;actor.root.rotation.y=Math.PI;
  },onLine:chat.line,onChoice:chat.choice,onAccept:chat.accept,getNPCs:()=>npcSystem.npcs,escortReady:()=>npcSystem.npcs.find(n=>n.id==='minister'&&!n.vital?.down)?.actor.root.position.distanceTo(actor.root.position)<9,toast,onUpdate:s=>{
+  noviceGuide.syncStory(s);
   for(const [id,value] of [['cash',s.cash],['rep',s.rep],['xp',s.xp]]){
    document.getElementById('hero-'+id).textContent=String(value);
   }
@@ -323,6 +326,7 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
   for(let i=0;i<steps;i++){advance(p.x+velocity.x/steps,p.z);advance(p.x,p.z+velocity.z/steps);}
   const movedX=player.position.x-previous.x,movedZ=player.position.z-previous.z;
   if(moving&&Math.hypot(movedX,movedZ)>1e-5){
+   noviceGuide.walk(movedX,movedZ);
    const target=Math.atan2(movedX,movedZ),delta=target-player.rotation.y;
    const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
    player.rotation.y=target-T.MathUtils.clamp(turn,-Math.PI/3,Math.PI/3)*Math.exp(-dt*18);
