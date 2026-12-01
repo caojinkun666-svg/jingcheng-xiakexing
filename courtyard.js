@@ -6,13 +6,22 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 const modelScale=25, count=1051, half=7.35*modelScale;
 const step=2*half/(count-1), centerZ=204.5+half, floor=-.035;
 export async function addCourtyard(scene,city){
- async function readField(file){
-  const response=await fetch('assets/'+file+'?v=20');
-  if(!response.ok)throw new Error('南郊碰撞数据载入失败');
-  return response.arrayBuffer();
+ async function readField(file,expected){
+  for(let i=0;i<2;i++){
+   try{
+    const response=await fetch('assets/'+file+'?v=20',i?{cache:'reload'}:undefined);
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const data=await response.arrayBuffer();
+    if(!data.byteLength||(expected?data.byteLength!==expected:data.byteLength%7!==0))throw Error('数据不完整');
+    return data;
+   }catch(error){if(i)throw Error(file+' · '+error.message,{cause:error});}
+  }
  }
- const [heightData,clearanceData,ceilingsData,stepData]=await Promise.all([
-  readField('courtyard-height37.bin'),readField('courtyard-clearance37.bin'),readField('courtyard-ceilings39.bin'),readField('southern-steps47.bin')
+ const area=count*count;
+ const [heightData,clearanceData,ceilingsData,stepData,{scene:model}]=await Promise.all([
+  readField('courtyard-height37.bin',area*2),readField('courtyard-clearance37.bin',(2*count-1)**2),
+  readField('courtyard-ceilings39.bin',area),readField('southern-steps47.bin'),
+  new GLTFLoader().loadAsync('assets/courtyard-scene-71.glb')
  ]);
  const heights=new Int16Array(heightData), clearance=new Uint8Array(clearanceData);
  const ceilings=new Uint8Array(ceilingsData);
@@ -45,20 +54,9 @@ export async function addCourtyard(scene,city){
   const c=Math.round((x+half)/step),r=Math.round((z-centerZ+half)/step);
   return heights[r*count+c];
  }
- const {scene:model}=await new GLTFLoader().loadAsync('assets/courtyard-scene-71.glb');
  const oldBlocked=city.blocked,oldGround=city.groundAt;
  city.blocked=(x,z,jump=0)=>inside(x,z)?headroom(x,z)<jump||(z<249&&city.linkFacadeBlocked(x,z)):oldBlocked(x,z);
  city.groundAt=(x,z,from)=>inCut(x,z)&&passageClear(x,z)?.05:inside(x,z)?Math.max(oldGround(x,z),floor+(stairFloors.has(fineIndex(x,z))?stairFloors.get(fineIndex(x,z))/100:Math.max(0,sample(x,z))*modelScale/10000)):oldGround(x,z,from);
- const plan=document.createElement('canvas');plan.width=plan.height=count;
- const ctx=plan.getContext('2d'),pixels=ctx.createImageData(count,count);
- for(let i=0;i<heights.length;i++){
-  const h=heights[i],color=clearance[2*Math.floor(i/count)*fineCount+2*(i%count)]===255?[99,77,60]:h>40?[183,157,122]:[226,211,180];
-  pixels.data.set([...color,255],4*i);
- }
- ctx.putImageData(pixels,0,0);
- const painting=new Image();
- painting.onload=()=>ctx.drawImage(painting,0,0,count,count);
- painting.src='assets/southern-map.webp';
  // The grid represents the upper walking surface here. Enter it from the stair foot.
  const previousStep=city.canStep;
  city.canStep=(x,z,nx,nz,from)=> {
@@ -66,7 +64,7 @@ export async function addCourtyard(scene,city){
   if(!inside(nx,nz)||inCut(nx,nz))return true;
   return Math.abs(city.groundAt(nx,nz)-city.groundAt(x,z))<.43;
  };
- city.courtyard={inside,plan,half,centerZ,headroom};
+ city.courtyard={inside,half,centerZ,headroom};
  city.venues.push({name:'南郊古建筑群',desc:'永定门外的古建筑群，可沿院墙与门道游览。',entry:new T.Vector3(.15*modelScale,0,centerZ-5.9*modelScale),yaw:Math.PI});
  city.venues.push({name:'新城区十字街',desc:'新城区主街交会处，两侧巷内可遇到商贩、匠人和巡街人。',entry:new T.Vector3(0,0,388)});
  model.name='南郊古建筑群';model.scale.setScalar(modelScale);model.position.set(0,floor,centerZ);

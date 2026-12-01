@@ -23,7 +23,7 @@ import {expandPlan,contractPlan,expandWorld,inPalacePrecinct} from './imperial-l
 import {placeLanternFair} from './lantern-fair.js?v=96';
 import {placeTemple} from './temple.js?v=95';
 import {placeHanyuan} from './hanyuan.js?v=95';
-import {addCourtyard} from './courtyard.js?v=71';
+import {addCourtyard} from './courtyard.js?v=156';
 import * as T from 'three';
 import {updateLandmarks} from './landmark-detail.js?v=95';
 import {buildCity} from './city-v3.js?v=155';
@@ -156,7 +156,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
  reportOpening(33,'正在安置寺院');await placeTemple(scene,city);
  reportOpening(38,'正在连接宫门');portals=[{...await palacePortal(city,scene),name:'皇宫内殿',district:'紫禁宫城',arrival:[-.62,19.4],yaw:0,back:[palaceDoor.x,palaceDoor.z+2.6],description:'沿中轴可至御座，原路走近宫门可离殿。'},estatePortal(city,scene)];const actorOptions={authored:true,onFootfall:sound.foot,onStrike:sound.punch,onContact:contact,groundAt:(x,z)=>sitting?sitting.floor:(room??city).groundAt(x,z,playerFloor)};reportOpening(42,'正在准备主角');actor=await loadActor(scene,{...actorOptions,gaits:redHeroGaits,url:'assets/player-hero119.glb'});actor.root.position.set(0,.08,133.9);actor.root.rotation.y=Math.PI;actor.update(.016,0,0);ready=true;
  reportOpening(46,'正在布置南郊庭院');
- try{await addCourtyard(scene,city);portals.push(southShrinePortal(city,scene));}catch(error){console.error(error);toast('南郊古建筑群载入失败');}
+ await addCourtyard(scene,city);portals.push(southShrinePortal(city,scene));
  reportOpening(50,'正在布置院落与道观');
  await addCompounds(scene,city);await placeQingyang(scene,city);
  portals.push(winePortal(city,scene,()=>playerFloor),...bedchambers(city,scene),...towerDoors(city,scene),receptionPortal(city,scene));
