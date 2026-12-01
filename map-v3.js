@@ -1,3 +1,4 @@
+import {outdoorLanding} from './street-navigation.js?v=155';
 const world=(key,name,x,z,w,h)=>({key,name,x,z,w,h,url:'assets/'+(['old','overview'].includes(key)?'atlas141-':'atlas49-')+key+'.jpg'});
 const interior=(key,name,x0,z0,cols,rows,cell,door,outside)=>({
  key,name,x:x0+(cols-1)*cell/2,z:z0+(rows-1)*cell/2,w:cols*cell,h:rows*cell,
@@ -81,23 +82,7 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   for(const key of ['camp','court','link','south','old']){const p=plan.get(key);if(within(p,x,z))return p;}
   return overview;
  }
- function safeLocation(x,z,space=city,allowed=()=>true){
-  const fits=(a,b)=>!space.blocked(a,b)&&allowed(a,b);
-  if(fits(x,z))return {x,z,adjusted:false};
-  const step=space===city?.6:.14,max=space===city?25:1.7;
-  for(let r=step;r<=max;r+=step){
-   let best;
-   for(let i=0;i<36;i++){const a=x+Math.cos(i*Math.PI/18)*r,b=z+Math.sin(i*Math.PI/18)*r;
-    if(fits(a,b)&&(!best||space.groundAt(a,b)<space.groundAt(best.x,best.z)))best={x:a,z:b,adjusted:true};}
-   if(best)return best;
-  }
-  return null;
- }
- function reachable(p,x,z){
-  if(!p.bits||!within(p,x,z))return false;
-  const {u,v}=project(p,x,z),c=Math.floor(u*p.cols),r=Math.floor(v*p.rows),i=r*p.cols+c;
-  return c>=0&&c<p.cols&&r>=0&&r<p.rows&&!!(p.bits[i>>3]&(1<<(i&7)));
- }
+ function safeLocation(x,z){return outdoorLanding(city,x,z);}
  function floorOverlay(p){
   const mask=document.createElement('canvas');mask.width=p.cols;mask.height=p.rows;
   const ctx=mask.getContext('2d'),pixels=ctx.createImageData(p.cols,p.rows);
@@ -111,7 +96,7 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   ctx.putImageData(pixels,0,0);return mask;
  }
  function choose(p){
-  selected=p;picker.value=p.key;entry.hidden=!p.door||getRoom()?.scene.name===p.name;
+  selected=p;picker.value=p.key;entry.hidden=!p.door;
   view={...p};magnify(1);
  }
  function open(){choose(getRoom()?local():overview);if(!dialog.open)dialog.showModal();draw(big,true);}
@@ -122,6 +107,9 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
  entry.onclick=()=>{const portal=portals.find(q=>q.name===selected.name);if(portal&&goOutside(...portal.back)){dialog.close();toast('已到'+selected.outside+'门前');}};
  for(const p of plan.values()){
   const opt=document.createElement('option');opt.value=p.key;opt.textContent=p.name;picker.append(opt);
+ }
+ function ensureChart(p){
+  if(p.image)return;
   p.image=new Image();p.image.onload=()=>{draw(mini,false);if(dialog.open)draw(big,true);};p.image.src=p.url;
   if(p.cols)fetch(p.key==='shrine'?'assets/atlas55-shrine.bin':'assets/atlas48-'+(p.mapBase??p.key)+'.bin').then(r=>{if(!r.ok)throw Error('地图通行数据缺失');return r.arrayBuffer();}).then(b=>{p.bits=new Uint8Array(b);p.overlay=floorOverlay(p);}).catch(()=>toast(p.name+'通行图载入失败'));
  }
@@ -149,16 +137,15 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   if(suppressClick){suppressClick=false;return;}
   const rect=big.getBoundingClientRect(),p=selected,{x,z}=unproject(view,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
   if(p.door){
-   if(getRoom()?.scene.name!==p.name){toast('点「前往室外入口」，步行通过殿门即可进入。');return;}
-   const dest=safeLocation(x,z,getRoom(),(a,b)=>reachable(p,a,b));
-   if(!dest){toast('请点选与入口连通的浅色地面。');return;}
-   teleport(dest.x,dest.z);
+   const portal=portals.find(q=>q.name===p.name);
+   if(!portal||!goOutside(...portal.back)){toast('附近没有安全的室外落点');return;}
+   dialog.close();toast('已到'+p.name+'的室外入口');return;
   }else if(!goOutside(x,z)){toast('请点选道路或空地。');return;}
   dialog.close();toast('已到所选位置。');
  };
  function draw(canvas,large){
   const p=large?selected:local(),actor=getPlayer();if(!p||!actor)return;
-  let density=1;
+  ensureChart(p);let density=1;
   if(large){
    const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
    density=clamp(window.devicePixelRatio||1,1,2);
@@ -203,8 +190,8 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
    if(a>=0&&a<=W&&b>=0&&b<=H)dot(a,b,large?3*density:4,'#ad684a');
   }
   if(same&&within(frame,x,z)){
-   const [a,b]=screen(x,z),r=large?Math.max(7,font*.62):16;ctx.save();ctx.translate(a,b);ctx.rotate(-actor.rotation.y);
-   ctx.beginPath();ctx.moveTo(0,r);ctx.lineTo(-r*.7,-r*.7);ctx.lineTo(0,-r*.38);ctx.lineTo(r*.7,-r*.7);ctx.closePath();ctx.fillStyle='#62dfdd';ctx.fill();ctx.strokeStyle='#123e43';ctx.lineWidth=large?2:4;ctx.stroke();ctx.restore();
+   const [a,b]=screen(x,z),r=large?15*density:10*W/(mini.clientWidth||89);ctx.save();ctx.translate(a,b);ctx.rotate(-actor.rotation.y);ctx.beginPath();ctx.arc(0,0,r*1.12,0,Math.PI*2);ctx.fillStyle='#f3eadbbd';ctx.fill();
+   ctx.beginPath();ctx.moveTo(0,r);ctx.lineTo(-r*.7,-r*.7);ctx.lineTo(0,-r*.38);ctx.lineTo(r*.7,-r*.7);ctx.closePath();ctx.fillStyle='#28b5f1';ctx.fill();ctx.strokeStyle='#123e43';ctx.lineWidth=large?2:4;ctx.stroke();ctx.restore();
   }
   if(large){
    const caption=target?(active?'当前任务 · ':'可接任务 · ')+target.title:'';
@@ -243,6 +230,6 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   if(!large)document.querySelector('#minimap span').textContent=p.name+' · 展开';
  }
  document.querySelector('#minimap').onclick=open;document.querySelector('#mapbtn').onclick=open;document.querySelector('#closemap').onclick=()=>dialog.close();
- return {open,safeLocation,exitPoint:()=>local()?.door,worldToMap:(x,z)=>{const q=project(overview,x,z);return {x:q.u*1254,y:q.v*1254};},
+ return {open,safeLocation,travelOutside:goOutside,exitPoint:()=>local()?.door,worldToMap:(x,z)=>{const q=project(overview,x,z);return {x:q.u*1254,y:q.v*1254};},
   mapToWorld:(x,y)=>unproject(overview,x/1254,y/1254),update(dt){timer+=dt;if(timer<.14)return;timer=0;draw(mini,false);if(dialog.open)draw(big,true);}};
 }

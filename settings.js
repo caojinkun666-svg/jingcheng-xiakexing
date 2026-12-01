@@ -1,5 +1,5 @@
 const storageKey = 'jingcheng.preferences';
-const defaults = {name: '', volume: 100, look: 100, labels: true, guideSize: 82, guideTransparency: 35, guideDensity: 100, guideEnabled: true};
+const defaults = {name: '', volume: 100, look: 150, labels: true, guideSize: 82, guideTransparency: 35, guideDensity: 100, guideEnabled: true};
 
 function bounded(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {startFlee,tryRespawn} from './npc-combat-movement.js?v=147';
-import {NPC_DEFEAT_SECONDS} from './punch-feedback.js?v=147';
+import {NPC_DEFEAT_SECONDS} from './punch-feedback.js?v=155';
 
 const strikeDamage={fist:20,jian:30,spear:36,'combo-jian':25,'combo-spear':30};
 
@@ -29,18 +29,21 @@ function makeHeadBar(){
     tile=uv; life=headHP.w;
     vec4 eye=viewMatrix*vec4(headHP.xyz,1.);
     vec4 clip=projectionMatrix*eye;
-    vec2 size=vec2(clamp(66.-2.*abs(eye.z),32.,54.),5.);
+    vec2 size=vec2(clamp(66.-2.*abs(eye.z),38.,62.),7.);
     clip.xy+=position.xy*size*(2./viewport)*clip.w;
     gl_Position=clip;
    }`,
   fragmentShader:`
    varying vec2 tile; varying float life;
    void main(){
-    vec2 edge=min(tile,1.-tile);
-    float inner=step(.035,edge.x)*step(.18,edge.y);
-    float filled=1.-step(life,(tile.x-.035)/.93);
-    vec3 ink=mix(vec3(.14,.09,.075),mix(vec3(.65,.24,.18),vec3(.68,.80,.55),smoothstep(.25,.9,life)),filled);
-    gl_FragColor=vec4(mix(vec3(.24,.21,.14),ink,inner),.94);
+    float cap=min(tile.x,1.-tile.x)*12.;
+    float ridge=abs(tile.y-.5)*2.;
+    if(cap<ridge)discard;
+    float inner=step(ridge+.23,cap)*step(.17,min(tile.y,1.-tile.y));
+    float filled=1.-step(life,clamp((tile.x-.075)/.85,0.,1.));
+    vec3 vermilion=mix(vec3(.48,.10,.09),vec3(.89,.40,.23),tile.y);
+    vec3 ink=mix(vec3(.10,.16,.14),vermilion,filled);
+    gl_FragColor=vec4(mix(vec3(.88,.72,.43),ink,inner),.97);
    }`
  });
  const mesh=new T.Mesh(geometry,material);mesh.name='npc-health-bars';mesh.frustumCulled=false;mesh.renderOrder=8;

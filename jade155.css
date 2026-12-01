@@ -1,0 +1,30 @@
+body,button,a,input,select,summary,dialog,#map canvas,body.free-cursor #world {cursor:url("assets/jade-pointer155.png") 2 2,auto}
+#player-tools .field-tools,#player-tools .activity-tools,#player-tools .character-tools,#play-help,#hero-card,#quest,#prompt,#talk,#street-log,#combat-target,dialog:not(#opening){
+ --jade-line:#a38c59;--jade-ink:#193830;border:1px solid var(--jade-line);border-radius:7px 2px;
+ box-shadow:inset 0 0 0 2px #ffffff0a,0 3px 13px #071b1e66;
+}
+#player-tools :is(.field-tools,.activity-tools,.character-tools),#play-help,#prompt,#talk .chat-head,#street-log .chat-head{
+ background:linear-gradient(112deg,#26473f,#152e29 76%);color:#f6ecd4;
+}
+#player-tools button img{object-fit:contain;filter:drop-shadow(0 1px 1px #071914)}
+#player-tools button:is(:hover,:focus-visible){background:#bc9d5c26;outline:1px solid #dbbc77;outline-offset:-2px}
+#talk{background:linear-gradient(105deg,#f6ecd5,#e8d9b9);color:#392b20}
+#talk #talk-text,#talk #talk-title,#talk #chat-last{color:#342a20;text-shadow:none}
+#talk #talk-name,#talk #talk-role{color:#fff1cd}
+#talk #talk-seal{background:transparent url("assets/jade-chat155.webp") center/contain no-repeat}
+#combat-target{background:linear-gradient(95deg,#233a35f5,#162b29f5);color:#fff1d1;padding-inline:14px}
+#combat-target .health-track,#combat-target [role=progressbar]{border:1px solid #bfa36b;background-color:#312329}
+#hunger-advice{margin:.25em .45em;color:#ffe9aa;font-size:clamp(12px,1vw,15px);line-height:1.4}
+#hero-fullness[data-low=true]{color:#f8bf72}
+.atlas-nav button[aria-label="放大地图"]{font-size:0;background:#203b32 url("assets/jade-zoom155.webp") center/23px 23px no-repeat;min-width:35px;min-height:29px}
+
+
+#hero-card,#quest,#player-tools .save-tools{border-color:#ab9364}
+#talk::backdrop,#map::backdrop,#activities::backdrop{background:rgba(13,29,28,.51)}
+#combat-meter{border:1px solid #bd9e67;border-radius:5px 1px;overflow:hidden}
+#combat-meter b{background:linear-gradient(90deg,#902d2c,#d86743 82%,#eea264)}
+#hunger-advice[hidden]{display:none}
+
+#talk #talk-close,#street-log #street-log-close{color:#f8e9c9}
+#talk #talk-seal{border:0;transform:none;color:transparent;text-shadow:none}
+#player-tools #save-game img{display:block}

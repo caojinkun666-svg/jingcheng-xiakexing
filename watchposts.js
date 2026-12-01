@@ -2,9 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
 export async function finishGateways(scene,city){
- const response=await fetch('assets/wall-seams48.json');
- if(!response.ok)throw Error('新城围墙数据未载入');
- const seams=await response.json(),batch=new Map(),walls=[];
+ const seams=[[true, 265, -17.45, -14.76], [true, 265, 23.19, 26.22], [true, 534.2, -15.12, -12.76], [true, 534.2, 21.19, 23.88], [false, -127.2, 377.76, 380.46], [false, -127.2, 418.08, 420.44], [false, 135.3, 377.1, 379.79], [false, 135.3, 380.76, 393.78]],batch=new Map(),walls=[];
  function stone(x,y,z,w,h,d,mat){
   const g=new T.BoxGeometry(w,h,d),p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;
   for(let i=0;i<p.count;i++)u.setXY(i,(Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i))/2.2,(Math.abs(n.getY(i))>.5?p.getZ(i):p.getY(i))/2.2);
@@ -39,7 +37,7 @@ export async function finishGateways(scene,city){
     }
     if(point)break;
    }
-   if(!point)throw Error(g.name+'岗哨地面异常');
+   if(!point){console.warn(g.name+'当前一侧没有安全的岗哨落点');continue;}
    city.watchPosts.push({...point,yaw:g.yaw,gate:g.name,side});
   }
  }

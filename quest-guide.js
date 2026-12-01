@@ -1,3 +1,4 @@
+import {streetRoute,walkSegment} from './street-navigation.js?v=155';
 import * as T from 'three';
 
 const directions=[[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]];
@@ -6,16 +7,7 @@ const pos=(x,y,z)=>({x,y,z});
 
 // Sample the same surfaces and step rules as the walking controller, including layered floors.
 function traverse(walk,a,x,z,step){
- const length=Math.hypot(x-a.x,z-a.z),count=Math.max(1,Math.ceil(length/step));
- let last=a;
- for(let i=1;i<=count;i++){
-  const nx=a.x+(x-a.x)*i/count,nz=a.z+(z-a.z)*i/count;
-  if(walk.blocked(nx,nz,0,last.y)||walk.canStep?.(last.x,last.z,nx,nz,last.y)===false)return null;
-  const y=walk.groundAt(nx,nz,last.y);
-  if(!Number.isFinite(y)||Math.abs(y-last.y)>.46)return null;
-  last=pos(nx,y,nz);
- }
- return last;
+ return walkSegment(walk,a,x,z);
 }
 
 class Frontier{
@@ -38,7 +30,7 @@ function* findPath(walk,start,goal,indoor,fine){
  const size=indoor?(fine?.26:.46):(fine?.82:1.65),sample=indoor?.17:.36;
  const frontier=new Frontier(),seen=new Map(),h=n=>distance(n,goal)+Math.abs(n.y-goal.y)*2.5;
  const origin={...start,ix:0,iz:0,cost:0,score:0};frontier.push(origin);
- let best=h(start),budget=indoor?24000:53000;
+ let budget=indoor?24000:53000;
  while(frontier.nodes.length&&budget-->0){
   const n=frontier.pop();if(n.key&&seen.get(n.key)!==n){yield null;continue;}
   const d=distance(n,goal);
@@ -48,7 +40,7 @@ function* findPath(walk,start,goal,indoor,fine){
    const end=traverse(walk,n,n.x+(goal.x-n.x)*fraction,n.z+(goal.z-n.z)*fraction,sample);
    if(end&&reached(end,goal))return [...trace(n),end];
   }
-  if(h(n)<best-(indoor?1.5:4)){best=h(n);yield trace(n);}else yield null;
+  yield null;
   for(const [dx,dz] of directions){
    const ix=n.ix+dx,iz=n.iz+dz,x=start.x+ix*size,z=start.z+iz*size;
    const flatKey=ix+','+iz,cost=n.cost+size*Math.hypot(dx,dz);
@@ -63,6 +55,10 @@ function* findPath(walk,start,goal,indoor,fine){
  return null;
 }
 
+function* routeTo(walk,start,target,indoor){
+  if(!indoor){const route=yield* streetRoute(walk,start,target);if(route)return route;}
+  return yield* findPath(walk,start,target,indoor,false);
+}
 function triggerPoint(walk,anchor,test){
  for(let k=0;k<=16;k++){
   const r=k*.32,count=k?Math.ceil(2*Math.PI*k):1;
@@ -127,11 +123,11 @@ export function createQuestGuide(preferences){
   if(reached(p,target)){route=[];search=null;origin=null;return;}
   let closest=projection(p,route);
   const drift=(!search&&closest&&closest.error>(room?.85:1.75))||
-   (search&&origin&&distance(origin,p)>7&&(!closest||closest.error>2));
+   (search&&origin&&distance(origin,p)>3.5&&(!closest||closest.error>2));
   const missedTarget=!search&&route.length>1&&distance(p,route.at(-1))<.48&&!reached(route.at(-1),target);
   if(!origin||!goal||distance(goal,target)>(room?.65:1.4)||drift||missedTarget||(!search&&!route.length&&time>=retryAt)){
    goal={...target};origin=p;route=[];closest=null;fine=false;
-   search=findPath(walk,p,goal,!!room,false);
+   search=routeTo(walk,p,goal,!!room);
   }
   if(search){
    const until=performance.now()+2.6;

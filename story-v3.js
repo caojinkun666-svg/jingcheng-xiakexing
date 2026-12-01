@@ -3,12 +3,13 @@ import {foodByName,fullReserve,normalizeReserve,fullness,condition,effectiveness
 import {setupFoodShop} from './food-shop.js?v=128';
 import {replyTo} from './npc-lines.js?v=86';
 const greeting=n=>replyTo(n,'你好',null,0,null);
-import {beats,chapters,errands,escortOrders} from './story-chapters.js?v=143';
+import {beats,chapters,errands,escortOrders} from './story-chapters.js?v=155';
 
 const $=id=>document.getElementById(id);
 const key='jingcheng.campaign76';
 import {setupSavePanel} from './save-panel.js?v=133';
 const skills=['智力','敏捷','力量'];
+const questNpcIds=new Set([...Object.values(beats).map(b=>b.npc),...errands.flatMap(e=>[e.giver,e.to])]);
 const orderAt = new Map(escortOrders.flatMap(order=>order.nodes.map(id=>[id,order])));
 const cargoByOrder={play:'costume',seal:'ledger',wage:'wages'};
 const loads=new Map(escortOrders.flatMap(order=>order.cargoStages.map(id=>[id,cargoByOrder[order.id]])));
@@ -136,11 +137,15 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
    if(state.place){const place=capturePlace?.();if(place)state.place=place;}
    state.tracking=tracking?.id||null;try{localStorage.setItem(key,JSON.stringify(state));}catch{toast('本次进度暂存在此页面，浏览器未能写入存档。');}}
  function save(){persist();update();}
+ let hungerWarned=false;
  function renderVitals(){
    const seconds=state.foodReserve, value=fullness(seconds), ability=condition(seconds);
    const meter=$('hero-fullness');
    meter.textContent=value?value+'/100':'空腹 '+Math.ceil(seconds)+'秒';
-   meter.dataset.low=String(value<=20);
+   meter.dataset.low=String(value<60);
+   $('hunger-advice').hidden=value>=60;
+   if(value<60&&!hungerWarned)toast('饱食度低于 60，去商店购买食物，再到背包点击「食用」。');
+   hungerWarned=value<60;
    for(const id of ['wit','agility','power'])$('hero-'+id).textContent=ability;
    if($('pack').open)refreshServing();
  }
@@ -303,5 +308,5 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
    save();$('story-journal').close();toast(current().objective);
  };
  $('restart-story').onclick=()=>{if(!window.confirm('重新游历将清除本轮剧情、差事和钱袋记录。手动存档会保留。确定重新开始？'))return;localStorage.removeItem(key);localStorage.removeItem('jingcheng-story03');localStorage.removeItem('jingcheng-cash');state=loadState();state.questExperience=totalExperience(state);tracking=null;save();};
- update();return {update,talk,advanceHunger,setPet(id){if((state.pet??null)!==id){state.pet=id;save();}},get cargoKey(){return state.mainAccepted&&!state.mainPaused?loads.get(state.node):null;},get actionFactor(){return effectiveness(state.foodReserve);},get target(){return target();},get guideTarget(){return (tracking&&sideTarget(tracking))||(state.mainAccepted&&current()?.npc)||null;},get stage(){return state.node;},get speaker(){return speaker;},get state(){return state;}};
+ update();return {isQuestNpc:id=>questNpcIds.has(id),update,talk,advanceHunger,setPet(id){if((state.pet??null)!==id){state.pet=id;save();}},get cargoKey(){return state.mainAccepted&&!state.mainPaused?loads.get(state.node):null;},get actionFactor(){return effectiveness(state.foodReserve);},get target(){return target();},get guideTarget(){return (tracking&&sideTarget(tracking))||(state.mainAccepted&&!state.mainPaused&&current()?.npc)||null;},get stage(){return state.node;},get speaker(){return speaker;},get state(){return state;}};
 }

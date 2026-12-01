@@ -1,4 +1,4 @@
-import {storySteps} from './npcs-v3.js?v=86';
+import {storySteps} from './npcs-v3.js?v=155';
 
 import {addEscortChapters,escortOrders} from './escort-chapters.js?v=143';
 export {escortOrders};

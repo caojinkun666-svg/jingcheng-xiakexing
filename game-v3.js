@@ -1,8 +1,10 @@
-import {setupActivities} from './activities.js?v=144';
+import {markDoors} from './door-beacons.js?v=155';
+import {outdoorLanding} from './street-navigation.js?v=155';
+import {setupActivities} from './activities.js?v=155';
 import {createNpcChat} from './npc-chat.js?v=145';
-import {createQuestGuide} from './quest-guide.js?v=147';
+import {createQuestGuide} from './quest-guide.js?v=155';
 import {setupNoviceGuide} from './novice-guide.js?v=1';
-import {preferences, setupPreferences} from './settings.js?v=84';
+import {preferences, setupPreferences} from './settings.js?v=155';
 import {winePortal} from './wine-room.js?v=81';
 import {towerDoors} from './tianji.js?v=74';
 import {receptionPortal} from './reception-room.js?v=84';
@@ -12,7 +14,7 @@ import {createWeather} from './weather.js?v=154';
 import {installRoomLights} from './room-lights.js?v=84';
 import {addBenches,furnishRoom, nearestSeat, advanceSeat} from './seating.js?v=74';
 import {addCompounds} from './compounds.js?v=71';
-import {finishGateways} from './watchposts.js?v=70';
+import {finishGateways} from './watchposts.js?v=155';
 import {estatePortal} from './estate-room.js?v=59';
 import {southShrinePortal} from './shrine-room.js?v=56';
 import {createSoundscape} from './soundscape.js?v=145';
@@ -24,32 +26,32 @@ import {placeHanyuan} from './hanyuan.js?v=95';
 import {addCourtyard} from './courtyard.js?v=71';
 import * as T from 'three';
 import {updateLandmarks} from './landmark-detail.js?v=95';
-import {buildCity} from './city-v3.js?v=147';
+import {buildCity} from './city-v3.js?v=155';
 import {redHeroGaits} from './player-gait.js?v=137';
 import {loadActor} from './actor-v3.js?v=137';
-import {setupCharacters} from './character-panel.js?v=153';
+import {setupCharacters} from './character-panel.js?v=155';
 import {placeMount} from './mount.js?v=153';
-import {loadNPCs,residentsInSpace} from './npcs-v3.js?v=147';
+import {loadNPCs,residentsInSpace} from './npcs-v3.js?v=155';
 import {fairVenue} from './street-fair.js?v=138';
-import {createMaps} from './map-v3.js?v=147';
-import {createStory} from './story-v3.js?v=143';
+import {createMaps} from './map-v3.js?v=155';
+import {createStory} from './story-v3.js?v=155';
 import {createEscortCargo} from './escort-cargo.js?v=143';
 import {createCompanions} from './companions.js?v=134';
 import {addresses,populateStoryRoom,nearStoryPerson,stageRelief} from './story-scenes.js?v=147';
-const $=s=>document.querySelector(s),scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas:$('#world'),antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const compactGraphics=matchMedia('(max-width:760px), (pointer:coarse)').matches;
+const $=s=>document.querySelector(s),scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas:$('#world'),antialias:!compactGraphics,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,compactGraphics?1:1.4));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 import {renderPunch} from './first-person-punch.js?v=153';
-import {createPunchFeedback} from './punch-feedback.js?v=147';
+import {createPunchFeedback} from './punch-feedback.js?v=155';
 const sound=createSoundscape($('#sound-toggle'));
 import {createEquipment} from './equipment.js?v=140';
-import {createNpcHealth,vitalsOf} from './npc-vitals.js?v=148';
+import {createNpcHealth,vitalsOf} from './npc-vitals.js?v=155';
 const health=createNpcHealth();
 const hits=createPunchFeedback(sound,{
- canHit:npc=>!npc.vital?.down,
+ canHit:npc=>!npc.vital?.down&&!story?.isQuestNpc(npc.id),
  onHit:(npc,strike)=>health.hit(npc,strike,room??city,actor.root.position)
 });
-const camera=new T.PerspectiveCamera(55,innerWidth/innerHeight,.08,2450),hemi=new T.HemisphereLight('#d7edff','#99896b',2),sun=new T.DirectionalLight('#fff2d6',2.7);scene.add(hemi,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:250});sun.shadow.normalBias=.025;sun.shadow.bias=-.00015;sun.position.set(-40,90,30);
-// Each milestone follows a completed startup task. Street residents and GPU warm-up
-// report intermediate checkpoints; only the first playable frame completes the bar.
+const camera=new T.PerspectiveCamera(55,innerWidth/innerHeight,.08,2450),hemi=new T.HemisphereLight('#d7edff','#99896b',2),sun=new T.DirectionalLight('#fff2d6',2.7);scene.add(hemi,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.setScalar(compactGraphics?1024:2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:250});sun.shadow.normalBias=.025;sun.shadow.bias=-.00015;sun.position.set(-40,90,30);
+// Only the first playable frame completes the loading indicator.
 function reportOpening(value,label,note=''){
  window.dispatchEvent(new CustomEvent('opening-progress',{detail:{value,label,note}}));
 }
@@ -70,7 +72,9 @@ setupPreferences(sound,()=>keys.clear(),toast);
 const noviceGuide=setupNoviceGuide();
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3500);}
 let weatherSystem,updateRelief;
-let portals=[],currentPortal=null,room=null,entering=false,doorArmed=true;
+let doorMarkers,doorHere=null,preparing=null,cycleCharacter;
+const prepared=new WeakMap(),decorated=new WeakMap(),warmFailures=new WeakMap();
+let portals=[],currentPortal=null,room=null,entering=false;
 function contact(from,to,side,reach,kind){
  if(!actor||entering||modal()||sitting||mount?.active)return false;
  return hits.contact(actor,(room?.fairResidents??npcSystem).npcs,null,room?.scene??scene,room??city,jumpHeight,from,to,side,elapsed,reach,kind,story?.actionFactor??1);
@@ -93,7 +97,7 @@ async function restorePlace(place){
  if(target&&currentPortal!==target){await enterInterior(target);if(currentPortal!==target)return false;}
  if(!target&&room)leaveInterior(true);
  teleport(place.x,place.z,place.floor);
- yaw=place.yaw;pitch=place.pitch;actor.root.rotation.y=place.facing;doorArmed=false;
+ yaw=place.yaw;pitch=place.pitch;actor.root.rotation.y=place.facing;
  return true;
 }
 function leaveInterior(reset=false){
@@ -102,7 +106,7 @@ function leaveInterior(reset=false){
  near=nearNPC=nearSeat=null;
  teleport(reset?0:currentPortal.back[0],reset?133.9:currentPortal.back[1]);
  yaw=reset?0:(currentPortal.returnYaw??Math.PI);actor.root.rotation.y=yaw+Math.PI;
- doorArmed=true;$('#district').textContent=currentPortal.district;currentPortal=null;$('#prompt').style.display='none';
+ $('#district').textContent=currentPortal.district;currentPortal=null;$('#prompt').style.display='none';
 }
 function syncStoryRoom(loaded,state){
  for(const d of loaded.storyDecor)d.update(state);
@@ -115,41 +119,35 @@ function syncStoryRoom(loaded,state){
  for(const n of active)delete n.trafficCell;
  loaded.fairResidents=residentsInSpace(loaded,active,mount?.blocksFoot);
 }
+function prepareInterior(portal){
+  if(!prepared.has(portal)){
+   const task=portal.load().then(loaded=>{
+    if(!decorated.has(loaded)){
+     const dress=async()=>{furnishRoom(loaded,city.M.wood);installRoomLights(loaded,portal);await populateStoryRoom(loaded);return loaded;};
+     decorated.set(loaded,dress().catch(error=>{decorated.delete(loaded);throw error;}));
+    }
+    return decorated.get(loaded);
+   }).catch(error=>{prepared.delete(portal);throw error;});
+   prepared.set(portal,task);
+  }
+  return prepared.get(portal);
+}
 async function enterInterior(portal){
- entering=true;doorArmed=false;keys.clear();toast('正在进入'+portal.name+'…');
+ if(entering||room&&currentPortal===portal)return;doorHere=null;
+ entering=true;keys.clear();toast('正在进入'+portal.name+'…');
  try{
-  const loaded=await portal.load();
-  furnishRoom(loaded,city.M.wood);
-  installRoomLights(loaded,portal);
-  await populateStoryRoom(loaded);
+  const loaded=await prepareInterior(portal);
   syncStoryRoom(loaded,story.state);
   portal.visitedRoom=loaded;currentPortal=portal;room=loaded;mount?.setInterior(room);room.scene.add(actor.root);
   document.body.classList.add('palace-interior');near=nearNPC=nearSeat=null;
   teleport(...portal.arrival);yaw=portal.yaw;pitch=.12;actor.root.rotation.y=yaw+Math.PI;
   $('#district').textContent=portal.name;$('#status').textContent=portal.description;
   $('#prompt').style.display='none';toast('已进入'+portal.name);
- }catch(e){console.error(e);toast(portal.name+'载入失败，请退后再走近门口。');}
+ }catch(e){console.error(e);toast(portal.name+'载入失败，请在门口按 F 重试。');}
  finally{entering=false;}
 }
 function showVenue(){if(!near)return;visited.add(near.name);near.btn.classList.add('visited');$('#title').textContent=near.name;$('#desc').textContent=near.desc;$('#reference').style.display=near.ref?'block':'none';if(near.ref)$('#reference').src='assets/'+near.ref+'.webp';$('#detail').showModal();keys.clear();}
 window.gameDebug={modelReady:false,npcsLoaded:false};
-// Prepare the first street panorama under the opening cover, before the first camera turn.
-async function warmOutdoorView(spawn){
- const view=new T.PerspectiveCamera(98,1,camera.near,camera.far);
- view.position.copy(spawn);view.position.y+=2.6;
- updateLandmarks(view);
- await renderer.compileAsync(scene,view);
- for(let side=0;side<4;side++){
-  await new Promise(resolve=>requestAnimationFrame(resolve));
-  view.rotation.y=side*Math.PI/2;
-  const viewport=renderer.getViewport(new T.Vector4());
-  try{
-   renderer.setViewport(0,0,12,12);
-   renderer.render(scene,view);
-  }finally{renderer.setViewport(viewport);}
-  reportOpening(94+side,'正在绘制街景预览',`已绘制 ${side+1} / 4 个方向`);
- }
-}
 async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot);reportOpening(8,'正在铺设街巷与城楼');city=await buildCity(cityRoot);const S=1.3;cityRoot.scale.set(S,1,S);const blocked=city.blocked,ground=city.groundAt;city.blocked=(x,z)=>{const p=contractPlan(x/S,z/S);return blocked(p.x,p.z);};city.groundAt=(x,z,from)=>{const p=contractPlan(x/S,z/S);return ground(p.x,p.z,from);};city.collisions=city.collisions.map(b=>({...b,x:b.x*S,z:b.z*S,w:b.w*S,d:b.d*S}));const point=(x,z)=>{const p=expandPlan(x,z);return {x:p.x*S,z:p.z*S};};
  city.venues=city.venues.map(v=>{const p=point(v.entry.x,v.entry.z);return {...v,...point(v.x,v.z),entry:new T.Vector3(p.x,v.entry.y,p.z)};});
  city.seats=city.seats.map(seat=>({...seat,...point(seat.x,seat.z)}));
@@ -168,8 +166,8 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
  reportOpening(56,'正在设置城门');await finishGateways(scene,city);
  reportOpening(60,'正在张挂灯市花灯');await placeLanternFair(scene,city);
  reportOpening(65,'正在准备四时天色');weatherSystem=await createWeather(scene,city,sun,hemi,portals);
- city.venues.push(fairVenue);
- for(const v of city.venues){const b=document.createElement('button');b.textContent='○ '+v.name;b.onclick=()=>{teleport(v.entry.x,v.entry.z);yaw=v.yaw??0;};$('#places').append(b);v.btn=b;}
+ city.venues.push(fairVenue);doorMarkers=markDoors(scene,city,portals);
+ for(const v of city.venues){const b=document.createElement('button');b.textContent='○ '+v.name;b.onclick=()=>{if(maps?.travelOutside(v.entry.x,v.entry.z))yaw=v.yaw??0;else toast('附近没有可达的室外落点');};$('#places').append(b);v.btn=b;}
  story=createStory({capturePlace,restorePlace,clearMovement:()=>keys.clear(),onCollapse:()=>{
    if(room)leaveInterior(true);else teleport(0,133.9);
    mount?.home();yaw=0;actor.root.rotation.y=Math.PI;
@@ -184,7 +182,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   if(s.items.includes('京城人情 · 完成'))city.redLantern.emissiveIntensity=2;
  },onComplete:()=>{city.redLantern.emissiveIntensity=2;toast('「灯火归京」完成：花灯点亮，家书送达。');}});
  reportOpening(70,'正在安置坐骑');mount=await placeMount(scene,city,actor,sound.hoof,sound.neigh,(...args)=>(room?.fairResidents??npcSystem).blocksMove?.(...args));
- setupCharacters(actor,actorOptions,()=>{equipment.cancel();if(!mount.active){actor.update(0,0,elapsed,jumpHeight);if(sitting)actor.sit(sitting.seat,sitting.weight);}});
+ cycleCharacter=setupCharacters(actor,actorOptions,()=>{equipment.cancel();if(!mount.active){actor.update(0,0,elapsed,jumpHeight);if(sitting)actor.sit(sitting.seat,sitting.weight);}});
  const summon=$('#summon-mount');summon.disabled=false;
  summon.onclick=()=>{
   if(entering||modal())return;
@@ -202,9 +200,18 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   if(n===total)reportOpening(84,'正在布置灯市人群');
   else reportOpening(74+Math.floor(10*n/total),'正在迎接京城街坊',`已就位 ${n} / ${total} 位街坊`);
  },mount.blocksFoot);
- reportOpening(90,'正在准备首屏光影');updateRelief=stageRelief(scene,city,npcSystem.npcs);await warmOutdoorView(actor.root.position);reportOpening(98,'正在确认入城位置');if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
+ // Quest speakers on the street must have an approach from the gates, including in wet weather.
+ for(const n of npcSystem.npcs){
+  if(!story.isQuestNpc(n.id)||n.prop||n.id==='rider')continue;
+  const p=n.actor.root.position,spot=outdoorLanding(city,p.x,p.z);
+  if(spot?.adjusted){p.set(spot.x,city.groundAt(spot.x,spot.z),spot.z);n.x=p.x;n.z=p.z;
+   if(n.path){n.path=undefined;n.actualSpeed=0;}}
+  if(n.path?.some(([x,z])=>outdoorLanding(city,x,z)?.adjusted!==false)){n.path=undefined;n.actualSpeed=0;}
+  n.fairFixed=true;
+ }
+ reportOpening(90,'正在准备首屏光影');updateRelief=stageRelief(scene,city,npcSystem.npcs);reportOpening(98,'正在确认入城位置');if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
  for(const n of npcSystem.npcs){vitalsOf(n);if(n.extra)continue;const label=document.createElement('span');label.className='npc-label';label.textContent=n.name;$('#npc-labels').append(label);n.label=label;}
- }catch(e){window.dispatchEvent(new Event('opening-error'));$('#status').textContent='载入失败：'+e.message;toast('素材载入失败，请刷新页面。');console.error(e);}}
+ }catch(e){window.dispatchEvent(new CustomEvent('opening-error',{detail:{message:e?.message||e?.target?.currentSrc||'场景资源解析失败'}}));$('#status').textContent='载入失败：'+e.message;toast('素材载入失败，请刷新页面。');console.error(e);}}
 initialise();
 function interactWithHorse(){
  if(!mount||sitting||jumpHeight>.001)return false;
@@ -230,7 +237,8 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();
  if(k==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.('input,textarea,[contenteditable=true]')){
   if(ready&&npcSystem&&!overview&&!sitting&&!mount?.active&&jumpHeight<=.001&&jumpVelocity===0){const move=equipment.startForm();if(move){e.preventDefault();toast(move);}}return;
  }
- if(k==='1'){$('#summon-mount').click();return;}if(k===' '&&mount?.active){mount.jump();return;}if(k==='f'&&nearNPC&&!sitting&&!mount?.active&&nearNPC.id===story?.target){keys.clear();story.talk(nearNPC);return;}if(k==='f'&&interactWithHorse()){const before=mount.state().mode,msg=mount.toggle();if(mount.state().mode!==before)sound.tack();if(mount.active)actor.cancelPunch();if(msg)toast(msg);return;}if(mount?.active&&['g','f',' '].includes(k))return;if(k==='g'){if(near)showVenue();else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k==='f'){if(sitting){sitting.rising=true;}else if(nearSeat&&jumpHeight<=.001){actor.cancelPunch();sitting={seat:nearSeat,from:actor.root.position.clone(),yaw:actor.root.rotation.y,floor:playerFloor,t:0,weight:0,rising:false};keys.clear();currentSpeed=0;}else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k===' '&&ready&&!equipment.inForm&&!sitting&&jumpHeight<=.001){jumpVelocity=5.2;sound.jump();}if(k==='v'&&!e.ctrlKey&&!e.altKey&&!e.metaKey)toggleView();if(k==='r'&&ready){teleport(0,133.9);mount?.home();yaw=0;}});addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Control'){document.body.classList.remove('free-cursor');}});addEventListener('blur',()=>{keys.clear();if(equipment.inForm)equipment.cancel();});
+ if(k==='3'&&cycleCharacter&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing){if(mount?.active||sitting||equipment.inForm){toast('请先下马、起身或收招，再更换角色');return;}keys.clear();void cycleCharacter().then(toast);return;}
+ if(k==='1'){$('#summon-mount').click();return;}if(k===' '&&mount?.active){mount.jump();return;}if(k==='f'&&nearNPC&&!sitting&&!mount?.active&&nearNPC.id===story?.target){keys.clear();story.talk(nearNPC);return;}if(k==='f'&&doorHere&&!room&&!mount?.active&&!sitting){void enterInterior(doorHere);return;}if(k==='f'&&interactWithHorse()){const before=mount.state().mode,msg=mount.toggle();if(mount.state().mode!==before)sound.tack();if(mount.active)actor.cancelPunch();if(msg)toast(msg);return;}if(mount?.active&&['g','f',' '].includes(k))return;if(k==='g'){if(near)showVenue();else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k==='f'){if(sitting){sitting.rising=true;}else if(nearSeat&&jumpHeight<=.001){actor.cancelPunch();sitting={seat:nearSeat,from:actor.root.position.clone(),yaw:actor.root.rotation.y,floor:playerFloor,t:0,weight:0,rising:false};keys.clear();currentSpeed=0;}else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k===' '&&ready&&!equipment.inForm&&!sitting&&jumpHeight<=.001){jumpVelocity=5.2;sound.jump();}if(k==='v'&&!e.ctrlKey&&!e.altKey&&!e.metaKey)toggleView();if(k==='r'&&ready){teleport(0,133.9);mount?.home();yaw=0;}});addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Control'){document.body.classList.remove('free-cursor');}});addEventListener('blur',()=>{keys.clear();if(equipment.inForm)equipment.cancel();});
 $('#talk').addEventListener('close',()=>{
  if(nearNPC)nearNPC.inConversation=false;
  for(const n of npcSystem.npcs)n.inConversation=false;
@@ -339,11 +347,15 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
  const clearance=equipment.inForm?(room??city.courtyard)?.headroom?.(player.position.x,player.position.z):undefined;
  equipment.update(equipmentDt,room?.scene??scene,Boolean(riding||sitting||entering),clearance);
  if(room && !riding && !sitting && room.atExit(player.position)){leaveInterior();return;}
- if(!room && !riding && !sitting && !modal()){
-  const nearDoor=portals.find(p=>p.near(player.position));
-  if(!nearDoor&&!entering)doorArmed=true;
-  if(nearDoor&&doorArmed&&!entering)void enterInterior(nearDoor);
+ doorHere=null;
+ if(!room&&doorMarkers){
+  const doors=doorMarkers(player.position,elapsed);doorHere=doors.near;
+  const warm=doors.warm;
+  if(warm&&!riding&&!entering&&!modal()&&!preparing&&!prepared.has(warm)&&elapsed>(warmFailures.get(warm)??-1)){
+   preparing=warm;prepareInterior(warm).catch(()=>warmFailures.set(warm,elapsed+30)).finally(()=>{preparing=null;});
+  }
  }
+
  if(room){const h=mount?.active?mount.state():null;room.fairResidents.update(dt,elapsed,player.position,sound.neighbour,h?.mode==='ridden'?h:null);}
  freight.update(dt,player,!room&&!entering,story?.cargoKey,city.groundAt);
  if(story?.speaker)story.speaker.inConversation=true;
@@ -399,6 +411,7 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
  let hint='';
  if(!entering&&!modal()){
   if(nearNPC&&nearNPC.id===story?.target&&!mount?.active&&!sitting)hint='F · 与'+nearNPC.name+'交谈';
+  else if(doorHere&&!mount?.active&&!sitting)hint='F · 进入'+doorHere.name;
   else if(interactWithHorse()){
    const mode=mount.state().mode;
    hint=mode==='free'?'驿马 · F 上马':mode==='ridden'?'W 前行 · S 后退 · Shift 策马奔跑 · 空格跳跃 · F 下马':mode==='dismount'?'正在下马…':'正在上马…';

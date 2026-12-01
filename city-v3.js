@@ -8,7 +8,9 @@ import * as T from 'three';
 import {loadLandmark} from './landmark-detail.js?v=95';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 export async function buildCity(scene){
- const gateAsset=await new GLTFLoader().loadAsync('assets/gate37.glb');const loader=new T.TextureLoader(),atlas=await loader.loadAsync('assets/realistic-material-atlas.webp'),foliage=await loader.loadAsync('assets/scholar-tree-foliage.webp');const waterTex=await loader.loadAsync('assets/water-v7.webp'),reedTex=await loader.loadAsync('assets/lake-reeds.webp');waterTex.colorSpace=T.SRGBColorSpace;waterTex.wrapS=waterTex.wrapT=T.RepeatWrapping;reedTex.colorSpace=T.SRGBColorSpace;const wind={value:0};
+ const loader=new T.TextureLoader();
+ const [gateAsset,atlas,foliage,waterTex,reedTex]=await Promise.all([new GLTFLoader().loadAsync('assets/gate37.glb'),loader.loadAsync('assets/realistic-material-atlas.webp'),loader.loadAsync('assets/scholar-tree-foliage.webp'),loader.loadAsync('assets/water-v7.webp'),loader.loadAsync('assets/lake-reeds.webp')]);
+ waterTex.colorSpace=T.SRGBColorSpace;waterTex.wrapS=waterTex.wrapT=T.RepeatWrapping;reedTex.colorSpace=T.SRGBColorSpace;const wind={value:0};
  const imperial=await loader.loadAsync('assets/imperial-atlas.webp');function imperialPart(y,h){const c=document.createElement('canvas');c.width=1024;c.height=512;c.getContext('2d').drawImage(imperial.image,0,imperial.image.height*y,imperial.image.width,imperial.image.height*h,0,0,1024,512);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}const plaque=imperialPart(0,.455),paint=imperialPart(.455,.545);const textures=[];for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=c.height=1024;const w=atlas.image.width/2,h=atlas.image.height/2;c.getContext('2d').drawImage(atlas.image,(i%2)*w,Math.floor(i/2)*h,w,h,0,0,1024,1024);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;textures.push(t);}foliage.colorSpace=T.SRGBColorSpace;
  function mat(color,map=null,bump=.045){return new T.MeshStandardMaterial({color,map,roughness:.92,...(map?{bumpMap:map,bumpScale:bump}:{})});}
  const M={pave:mat('#d4c8af',textures[0],.08),stone:mat('#b6ada0',textures[0]),brick:mat('#b5bdc0',textures[1]),plaster:mat('#c9b99e',textures[1],.01),wood:mat('#c2a281',textures[2]),red:mat('#a95d45',textures[2]),roof:mat('#b2b6b4',textures[3],.09),goldroof:mat('#b39142',textures[3]),gold:mat('#b8914e'),pink:mat('#c29b90'),dirt:mat('#8c8671',textures[0],.02),glass:mat('#ab9a71'),leaf: new T.MeshStandardMaterial({map:foliage,alphaTest:.48,side:T.DoubleSide,roughness:.95,color:'#acb79a'}),water:new T.MeshStandardMaterial({color:'#557e74',roughness:.27,metalness:.35,transparent:true,opacity:.91}),white:mat('#d3cdb9'),cloth:mat('#a98961')};
@@ -312,11 +314,15 @@ const nx=12,nz=20,verts=[],uvs=[],idx=[],height=Math.min(2.5,d*.25);for(let j=0;
   const facade=ray.intersectObject(shop,true)[0];
   const front=facade?facade.point.z-z:asset.size.z*scale*.35;
   sign(g,name,signX,height,front+.16,3.65);
- }else if(f){hall(g,0,0,w,d,f,name==='胭脂坊'?'pink':name==='铁匠铺'?'brick':'plaster',false,name==='铁匠铺'||name==='茶楼');if(name==='铁匠铺'){collision(x,z-d/2,w,.2);for(const side of [-1,1])collision(x+side*w/2,z,.2,d);collision(x-5,z+2,2,1.4);collision(x-2,z+6,1.1,.5);}else collision(x,z,w,d);}
+ }else if(name==='铁匠铺'){
+  const forge=marketModels[1],scale=Math.min((w-1)/forge.size.x,(d-.9)/forge.size.z);
+  const shop=imported(forge,x,z-.8,0,scale,true);shop.name='铁匠铺';buildingCount++;
+  collision(x-5,z+5.4,2,1.4);collision(x-2,z+6,1.1,.5);
+ }else if(f){hall(g,0,0,w,d,f,name==='胭脂坊'?'pink':'plaster',false,name==='茶楼');collision(x,z,w,d);}
  if(f&&!['宅院','酒楼','戏院','茶楼','胭脂坊','裁缝店','书画斋'].includes(name)){sign(g,name,0,name==='裁缝店'?2.84:shopPlaques[name]?3.17:3,d/2+(name==='裁缝店'?1.3:shopPlaques[name]?1.02:.35),Math.min(shopPlaques[name]?3.8:5,w*.5));for(const s of [-1,1])lantern(g,s*w*.36,2.8,d/2+.8);}
  if(name==='茶楼'){box(g,0,.09,0,11.2,.16,7.5,'wood');for(const side of [-1,1]){table(g,side*3,0);table(g,side*3.9,6.3);lantern(g,side*2.25,2.65,4.1);}sign(g,'茶楼',0,3.55,4.4,3.4);}
 
- if(name==='铁匠铺'){box(g,-5,1.4,2,2,2.8,1.4,'brick');const flame=new T.MeshStandardMaterial({color:'#ffa42d',emissive:'#ff6611',emissiveIntensity:3});box(g,-5,1.2,2.75,1.3,.7,.08,flame);cyl(g,-2,.6,6,.35,1.2,'wood');box(g,-2,1.3,6,1.1,.25,.5,'roof');box(g,-5,6,-3,.8,5,.8,'brick');for(let i=0;i<5;i++)box(g,1+i*.5,2.1,d/2+.2,.12,1.1,.1,'roof');}
+ if(name==='铁匠铺'){box(g,-5,1.4,5.4,2,2.8,1.4,'brick');const flame=new T.MeshStandardMaterial({color:'#ffa42d',emissive:'#ff6611',emissiveIntensity:3});box(g,-5,1.2,6.13,1.3,.7,.08,flame);cyl(g,-2,.6,6,.35,1.2,'wood');box(g,-2,1.3,6,1.1,.25,.5,'roof');box(g,-5,3.75,5.3,.68,2,.68,'brick');for(let i=0;i<5;i++)box(g,1+i*.5,2.1,d/2+.2,.12,1.1,.1,'roof');}
  if(name==='染坊'){for(const a of [-4,0,4]){jar(g,a,3,'cloth',.5);box(g,a,1,5,1.4,1.8,.3,'wood');for(let k=0;k<6;k++)box(g,a-.55+k*.2,1.3,5.2,.04,1,.05,'cloth');} for(let i=0;i<3;i++){cyl(g,-4+i*4,.5,7,1.2,1,'wood');cyl(g,-4+i*4,1.03,7,1.05,.05,mat(['#344f76','#6b3651','#8e725c'][i]));const cloth=box(g,-4+i*4,2.8,10,2.6,3.1,.09,mat(['#4c7089','#874f5f','#c6af85'][i]));moving.push({mesh:cloth,base:cloth.rotation.z,cloth:true});}for(const s of [-1,1])cyl(g,s*6,2.6,10,.07,5.2,'wood');box(g,0,5.2,10,12,.08,.08,'wood');}
  if(name==='庙会'){for(let i=0;i<4;i++)stall(x-13+i*8.5,z+13,0,3.65);}
  // The lantern-fair meshes are placed in final world space by placeLanternFair.

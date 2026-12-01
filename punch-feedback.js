@@ -31,8 +31,8 @@ export function createPunchFeedback(sound,{canHit=()=>true,onHit=()=>false}={}){
   const armed=kind!=='fist';
   material.color.setHex(kind.includes('jian')?0xd7eeff:armed?0xf2d199:0xe8d6b9);
   material.size=kind.startsWith('combo')?.075:armed?.057:.048;
-  gleam.visible=armed;
-  if(armed){
+  gleam.visible=true;
+  {
    gleam.material.color.copy(material.color);gleam.material.opacity=.95;
    const phase=Math.random()*Math.PI;
    for(let i=0;i<streakCount;i++){
@@ -64,7 +64,7 @@ export function createPunchFeedback(sound,{canHit=()=>true,onHit=()=>false}={}){
    }
    if(root.parent===world)origin.copy(root.position);else root.getWorldPosition(origin);
    const dx=origin.x-start.x,dz=origin.z-start.z;
-   if(dx*dx+dz*dz>reach*reach||dx*fx+dz*fz<.06||Math.abs(origin.y-start.y)>2.9)return;
+   if(dx*dx+dz*dz>reach*reach||dx*fx+dz*fz<-.08||Math.abs(origin.y-start.y)>2.9)return;
    const h=n.height||1.7;
    // Use the same collision map as walking to reject a punch across a wall or counter.
    const steps=Math.ceil(Math.hypot(dx,dz)/.12);
@@ -74,7 +74,8 @@ export function createPunchFeedback(sound,{canHit=()=>true,onHit=()=>false}={}){
      if(!bones[name])continue;
      bones[name].bone.getWorldPosition(centre);sphere(n,h*fraction+.075);
     }
-   }else{
+   }
+   {
     // The mounted messenger's horse and rider share a single static mesh.
     for(const level of (n.id==='rider'?[.76,.86,.94]:[.50,.65,.78,.91])){
      centre.copy(origin);centre.y+=level*h;sphere(n,Math.min(h,1.8)*(level>.85?.10:.145)+.075);
@@ -244,7 +245,7 @@ export function createPunchFeedback(sound,{canHit=()=>true,onHit=()=>false}={}){
     rotate(r,bones.Head?.bone,motion,.15*follow-.07*flex);
     const shoulder=bones[(r.side>0?'L':'R')+'_Clavicle']?.bone;
     rotate(r,shoulder,up,-r.side*.15*follow);
-   }else rotate(r,n.actor.root,motion,(n.id==='rider'?.025:.095)*(flex-settle));
+   }else rotate(r,n.actor.root,motion,(n.id==='rider'?.065:.16)*(flex-settle));
   }
   if(!dust.visible)return;
   age+=dt;if(age>.28||dust.parent!==world){dust.visible=false;return;}

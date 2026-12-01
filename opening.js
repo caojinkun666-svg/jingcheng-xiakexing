@@ -38,6 +38,7 @@
  }
  window.addEventListener('opening-progress',onProgress);
  screen.showModal();
+ window.addEventListener('webglcontextcreationerror',e=>error({type:'opening-error',detail:{message:e.statusMessage||'浏览器未能创建 3D 绘图环境'}}),true);
  function finish(){
   finished=true;clearTimeout(watchdog);
   if(leaving||failed)return;
@@ -67,14 +68,14 @@
  }
  function error(e){
   if(e.target===film||leaving||failed)return;
-  if(e.type==='error'&&e.target!==window&&e.target.tagName!=='SCRIPT')return;
-  failed=true;resources?.disconnect();screen.classList.add('load-error');detail.textContent='请检查网络连接，再试一次。';screen.classList.remove('presenting');film.pause();film.hidden=true;screen.classList.add('still');clearTimeout(watchdog);status.textContent='游戏载入失败';button.textContent='重新载入';button.hidden=false;
+  if(e.type==='error'&&(e.target!==window||!ready||!finished))return;
+  failed=true;resources?.disconnect();screen.classList.add('load-error');const stage=status.textContent;const reason=e.detail?.message||e.reason?.message||e.message||(e.target?.src?'脚本读取失败 '+e.target.src.split('/').pop():'未能完成场景初始化');detail.textContent=stage+' · '+String(reason).slice(0,210);screen.classList.remove('presenting');film.pause();film.hidden=true;screen.classList.add('still');clearTimeout(watchdog);status.textContent='游戏载入失败';button.textContent='重新载入';button.hidden=false;
  }
  function armWatchdog(){clearTimeout(watchdog);if(!finished&&!document.hidden)watchdog=setTimeout(showStill,7000);}
  window.addEventListener('keydown',key,true);screen.addEventListener('cancel',e=>{e.preventDefault();skip();});
- window.addEventListener('error',error,true);window.addEventListener('unhandledrejection',error);
+ window.addEventListener('error',error,true);window.addEventListener('webglcontextlost',()=>{if(screen.open)error({type:'opening-error',detail:{message:'浏览器中断了 3D 图形绘制。可关闭其他占用显存的标签页后重新载入。'}});},true);
  window.addEventListener('opening-error',error,{once:true});button.onclick=skip;
- window.addEventListener('opening-ready',()=>{if(failed)return;ready=true;progress(99,'正在呈现京城','场景准备完毕，等待首帧画面');button.textContent='进入京城';if(finished)finish();},{once:true});
+ window.addEventListener('opening-ready',()=>{if(failed)return;ready=true;progress(99,'正在呈现京城','场景准备完毕，等待首帧画面');button.textContent='进入京城';finish();},{once:true});
  window.addEventListener('opening-first-frame',()=>requestAnimationFrame(reveal),{once:true});
  film.addEventListener('ended',finish);film.addEventListener('error',showStill);
  film.addEventListener('timeupdate',armWatchdog);

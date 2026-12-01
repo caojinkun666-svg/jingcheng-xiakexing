@@ -12,7 +12,7 @@ import {loadActor} from './actor-v3.js?v=44';
 export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse){
  const specs=[
  {id:'girl',name:'阿梨',role:'提灯的小姑娘',url:'girl',height:1.32,x:23,z:90,carry:true},
- {id:'farmer',name:'小禾',role:'农家少年',url:'farmer',height:1.65,x:-10,z:66},
+ {id:'farmer',name:'小禾',role:'农家少年',url:'farmer',height:1.65,x:-3,z:66,fairFixed:true},
  {id:'smith',name:'周铁匠',role:'铁匠铺匠人',url:'smith-npc',height:1.8,x:74,z:19},
  {id:'merchant',name:'柳娘',role:'裁缝铺掌柜',url:'merchant',height:1.68,x:-19,z:62},
  {id:'official',name:'沈主簿',role:'正阳门文吏',url:'official',height:1.8,x:9,z:25},
@@ -106,7 +106,7 @@ export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse){
    spec.url=/嫂|娘|婆婆|阿槿|柳絮|杜蓉|陶琬|玉笙/.test(spec.name)?'girl':'farmer';
   }
  }
- for(const [index,post] of city.campPosts.entries()){
+ for(const [index,post] of (city.campPosts??[]).entries()){
   specs.push({...post,id:'camp-sentry-'+index,name:post.flank<0?'左队营兵':'右队营兵',role:'会街营兵',line:'此处是会街军营，入营可从两队之间通行。',district:'camp',station:true,fairFixed:true,extra:true,url:'guard',height:1.73+(index*7%13)*.01});
  }
  for(const [i,post] of city.watchPosts.entries()){
@@ -127,10 +127,13 @@ export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse){
  if(city.stageResident){
   const singer=city.stageResident;
   scene.attach(singer.actor.root);singer.x=singer.actor.root.position.x;singer.z=singer.actor.root.position.z;
+  // Measured at the performer's foot and shoulders, down the west steps into the lane.
+  singer.path=[[-55.9,110.9],[-57.34,110.42],[-58.78,110.42],[-59.5,109.94],[-60.94,109.94],[-62.38,109.94],[-63.82,109.94],[-65.26,109.94],[-66.7,109.22],[-68.14,107.78],[-69.58,106.34],[-71.02,104.9],[-72.46,103.46],[-73.9,102.02],[-75.34,100.58],[-76.54,99.38]];singer.pathDirection=1;
+  singer.targetIndex=1;singer.speed=.96;singer.pauseUntil=4;
   const gait=await residentWalk('crowd1',singer.actor,singer.height,(x,z)=>city.groundAt(x,z,singer.actor.root.position.y),[],0);
   let walking=false;
   singer.actor={...gait,update(dt,speed,time){
-   if(singer.flight){walking=true;gait.update(dt,speed,time);return;}
+   if(singer.flight||speed>.035){walking=true;gait.update(dt,speed,time);return;}
    if(walking){for(const b of Object.values(gait.bones))b.bone.quaternion.copy(b.rest);walking=false;}
    singer.perform(time);
   }};
@@ -179,7 +182,28 @@ export function residentsInSpace(city,npcs,parkedHorse){
    }
    if(!npc.actor.root.visible)continue;
   }
-  if(npc===city.stageResident){npc.actor.update(dt,0,time);continue;}
+  if(npc===city.stageResident&&npc.path?.length>2){
+   const root=npc.actor.root,p=root.position,goal=npc.path[npc.targetIndex];
+   const dx=goal[0]-p.x,dz=goal[1]-p.z,d=Math.hypot(dx,dz);
+   let speed=0;
+   if(time>=npc.pauseUntil){
+    if(d<.0001){
+     const end=npc.targetIndex===0||npc.targetIndex===npc.path.length-1;
+     if(end){npc.pathDirection=-npc.pathDirection;npc.pauseUntil=time+5;}
+     npc.targetIndex+=npc.pathDirection;
+    }else{
+     const facing=Math.atan2(dx,dz),turn=Math.atan2(Math.sin(facing-root.rotation.y),Math.cos(facing-root.rotation.y));
+     root.rotation.y+=Math.sign(turn)*Math.min(Math.abs(turn),dt*3.5);
+     const step=Math.min(d,dt*npc.speed*Math.max(0,Math.cos(turn)));
+     const x=p.x+dx*step/d,z=p.z+dz*step/d,y=city.groundAt(x,z,p.y);
+     if(step>.00001&&clearBody(city,x,z)&&Math.abs(y-p.y)<=.46&&city.canStep?.(p.x,p.z,x,z,p.y)!==false&&!traffic.crowded(npc,x,z)&&!parkedHorse?.(x,z,p.y)){
+      p.set(x,y,z);traffic.track(npc);speed=step/dt;
+     }
+    }
+   }
+   npc.actualSpeed=speed;npc.actor.update(dt,speed,time);continue;
+  }
+  if(npc===city.stageResident&&!npc.path){npc.actor.update(dt,0,time);continue;}
   releaseUmbrellaPose(npc);
   if(traffic.avoidance(npc,horse,time,dt)){holdUmbrella(npc,city.weather?.wet);traffic.track(npc);continue;}
   if(seekCover(npc,time,dt)){holdUmbrella(npc,city.weather?.wet);continue;}

@@ -1,4 +1,4 @@
-import {displayHeroName} from './settings.js?v=84';
+import {displayHeroName} from './settings.js?v=155';
 import * as T from 'three';
 import {loadActor} from './actor-v3.js?v=137';
 
@@ -52,5 +52,10 @@ export function setupCharacters(actor,options,onChanged){
  display();document.querySelector('#open-characters').disabled=false;
  let saved;try{saved=localStorage.getItem(storageKey);}catch{}
  if(saved)void select(saved);
+ return async ()=>{
+  if(loading)return '正在更换角色…';
+  const ids=buttons.map(b=>b.dataset.skin),next=ids[(ids.indexOf(active)+1)%ids.length];
+  await select(next);return status.textContent;
+ };
 }
 
