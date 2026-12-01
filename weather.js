@@ -1,5 +1,5 @@
 import {installMountains} from './mountains.js?v=61';
-import {installNightLamps} from './night-lamps.js?v=153';
+import {installNightLamps} from './night-lamps.js?v=154';
 import {installNightMarket} from './night-market.js?v=96';
 import * as T from 'three';
 

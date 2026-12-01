@@ -160,6 +160,6 @@ export async function installNightLamps(scene,city,portals){
   lights.forEach((light,i)=>{const a=near[i];if(!a)return;light.position.copy(a);light.position.y+=2.63;
    const street=southLamps.has(a);
    light.distance=street?23:14;
-   light.intensity=inside?0:night*(street?78:34)*(1-T.MathUtils.smoothstep(a.distanceTo(p),street?12:8,street?25:17));});
+   light.intensity=inside?0:night*(wallLamps.includes(a)?22:street?78:34)*(1-T.MathUtils.smoothstep(a.distanceTo(p),street?12:8,street?25:17));});
  };
 }
