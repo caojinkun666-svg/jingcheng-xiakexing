@@ -1,5 +1,5 @@
 import {installMountains} from './mountains.js?v=61';
-import {installNightLamps} from './night-lamps.js?v=84';
+import {installNightLamps} from './night-lamps.js?v=153';
 import {installNightMarket} from './night-market.js?v=96';
 import * as T from 'three';
 
@@ -95,7 +95,11 @@ export async function createWeather(scene,city,sun,hemi,portals){
   sun.color.copy(daylight).lerp(twilight,twilightWeight).lerp(moon,night*night);
   sun.intensity=(2.7-2.47*night)*(1-.53*wetBlend);
   hemi.color.copy(skyDay).lerp(skyNight,night);
-  hemi.intensity=(2-.98*night)*(1-.19*wetBlend);
+  // Broad moonlight keeps the paving readable between warm street lanterns.
+  const court=city.courtyard;
+  const south=indoor||!court?0:smooth(p.z,249,285)*(1-smooth(Math.abs(p.x),court.half-14,court.half+8))*
+   (1-smooth(p.z,court.centerZ+court.half-10,court.centerZ+court.half+10));
+  hemi.intensity=(2-.98*night+.42*south*night)*(1-.19*wetBlend);
   scene.environmentIntensity=(.38-.209*night)*(1-.15*wetBlend);
   scene.backgroundBlurriness=.17*wetBlend;scene.backgroundRotation.y=elapsed*.0019;
   scene.backgroundIntensity=(1-.974*night)*(1-.42*wetBlend);

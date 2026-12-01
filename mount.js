@@ -225,6 +225,10 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   local.set(x-root.position.x,0,z-root.position.z).applyAxisAngle(up,-root.rotation.y);
   return (local.x/.49)**2+(local.z/1.05)**2<1;
  }
+ function riderHeading(){
+  direction.set(0,0,1).applyQuaternion(hero.root.quaternion);
+  return Math.atan2(direction.x,direction.z);
+ }
  function toggle(){
   const foot=hero.root.position;
   if(mode==='ridden'){
@@ -242,7 +246,7 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   side=signed.x>=0?1:-1;
   const p=approachPoint(side);
   if(!clearPath(foot,p))return '请绕到马身旁边上马。';
-  from.copy(foot);stand.copy(p);entryYaw=hero.root.rotation.y;mode='approach';clock=0;
+  from.copy(foot);stand.copy(p);entryYaw=riderHeading();mode='approach';clock=0;
   return '';
  }
  function fits(x,z,yaw,h,placing=false){
@@ -262,7 +266,7 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   return true;
  }
  function callBeside(byResident){
-  const foot=hero.root.position,facing=hero.root.rotation.y;
+  const foot=hero.root.position,facing=riderHeading();
   for(const r of [1.45,1.85,2.22]){
    for(const turn of [0,Math.PI,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4,Math.PI/2,-Math.PI/2]){
     const angle=facing+turn,c=Math.cos(angle),s=Math.sin(angle),x=foot.x+r*c,z=foot.z-r*s;
@@ -313,7 +317,7 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   const foot=hero.root.position;
   const across=ease(.28,.88,t),height=ease(.04,.67,t);
   foot.copy(stand).lerp(seat,across);
-  hero.root.rotation.y=root.rotation.y-side*(1-ease(.12,.93,t))*Math.PI/2;
+  hero.root.rotation.set(0,root.rotation.y-side*(1-ease(.12,.93,t))*Math.PI/2,0);
   // The hip, not the character origin, is the saddle contact.
   root.localToWorld(saddleMotion.copy(restSaddle));
   saddleMotion.y+=.045;
@@ -368,7 +372,7 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
    const duration=Math.max(.3,from.distanceTo(stand)/2.5),t=ease(0,duration,clock);
    hero.root.position.copy(from).lerp(stand,t);
    const aim=root.rotation.y-side*Math.PI/2;
-   hero.root.rotation.y=entryYaw+deltaAngle(entryYaw,aim)*t;
+   hero.root.rotation.set(0,entryYaw+deltaAngle(entryYaw,aim)*t,0);
    hero.update(dt,from.distanceTo(stand)*6*clamp(clock/duration,0,1)*(1-clamp(clock/duration,0,1))/duration,time);
    if(clock>=duration){mode='mount';clock=0;progress=0;}
   }else if(mode==='ridden'){

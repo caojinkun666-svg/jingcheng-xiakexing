@@ -3,7 +3,7 @@ import {bareGuardArms,closePunchHands} from './punch-hand.js?v=126';
 
 const armMeshes = new WeakMap();
 const turnForward = new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0), Math.PI);
-const position = new T.Vector3(), rotation = new T.Quaternion();
+const position = new T.Vector3(), rotation = new T.Euler();
 
 // Keep the original skin weights, morph targets and materials. Only the draw
 // indices differ, so loose sleeves follow exactly the same joints as the fist.
@@ -59,18 +59,19 @@ export function renderPunch(actor, weight, scene, camera, renderer, holdingWeapo
   if (!parts) {
     parts = [];
     actor.model.traverse(mesh => {
-      if (mesh.isMesh) parts.push({mesh, original:mesh.geometry, arms:armGeometry(mesh)});
+      if (mesh.isMesh) parts.push({mesh, arms:armGeometry(mesh)});
     });
     armMeshes.set(actor.model, parts);
   }
   const root = actor.root;
   position.copy(root.position);
-  rotation.copy(root.quaternion);
+  rotation.copy(root.rotation);
   const forearms = [actor.bones.L_Forearm.bone, actor.bones.R_Forearm.bone];
-  const savedArms = forearms.map(b => b.quaternion.clone());
+  const savedArms = holdingWeapon ? null : forearms.map(b => b.quaternion.clone());
   try {
     for (const part of parts) {
       part.visible = part.mesh.visible;
+      part.previousGeometry = part.mesh.geometry;
       part.mesh.visible = part.visible && !!part.arms;
       if (part.arms) {
         part.mesh.geometry = part.arms;
@@ -105,11 +106,14 @@ export function renderPunch(actor, weight, scene, camera, renderer, holdingWeapo
     }
     renderer.render(scene,camera);
   } finally {
-    forearms.forEach((b,i) => b.quaternion.copy(savedArms[i]));
-    root.position.copy(position);
-    root.quaternion.copy(rotation);
+    if (!holdingWeapon) {
+      forearms.forEach((b,i) => b.quaternion.copy(savedArms[i]));
+      root.position.copy(position);
+      // Movement and mounting use Euler yaw. Preserve it even past a half turn.
+      root.rotation.copy(rotation);
+    }
     for (const part of parts) {
-      part.mesh.geometry = part.original;
+      part.mesh.geometry = part.previousGeometry;
       if (part.previousGrip !== undefined) part.mesh.morphTargetInfluences[part.mesh.morphTargetDictionary.Fist] = part.previousGrip;
       part.mesh.visible = part.visible;
     }

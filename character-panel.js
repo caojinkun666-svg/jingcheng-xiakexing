@@ -4,7 +4,7 @@ import {loadActor} from './actor-v3.js?v=137';
 
 const skins={
  hero:{name:'原主角'},
- white:{name:'江湖侠客',url:'assets/player-xkx137.glb',height:1.80},
+ white:{name:'江湖侠客',url:'assets/player-xkx137.glb?v=153',height:1.80},
  guard:{name:'城门士兵',url:'assets/player-guard119.glb',height:1.86}
 };
 export function setupCharacters(actor,options,onChanged){

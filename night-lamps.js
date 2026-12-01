@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gate} from './district-gate.js?v=39';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
 // Lamps follow the streets, with additional pairs at civic buildings and courtyard entrances.
@@ -71,14 +72,54 @@ export async function installNightLamps(scene,city,portals){
  }
  // Pavements along the market and the connecting commercial street, away from intersections.
  for(const z of [72,88,103,127,173,188,209,227])flank('市街路肩',0,z,0,7.72);
+ // The southern quarter has its own world-space streets and imported height field.
+ const southLamps=new Set();
+ if(city.courtyard){
+  function roadside(name,x,z,sideX,sideZ){
+   const curb=city.groundAt(x,z);
+   for(const shift of [0,.8,-.8,1.6]){
+    const point=footing(x+sideX*shift,z+sideZ*shift);
+    if(!point||Math.abs(point.y-curb)>.22||point.y>1.4)continue;
+    group(name,[point]);southLamps.add(point);return;
+   }
+  }
+  // Keep the middle of the crossroads clear for riders and escort carts.
+  for(const side of [-1,1])for(const end of [-1,1])
+   roadside('新城十字街街角',side*6.4,388+end*6.4,side,0);
+  function avenue(name,x,z,dx,dz,count,spacing,width){
+   for(let i=0;i<count;i++){
+    const side=i%2===0?1:-1;
+    roadside(name,x+dx*i*spacing+side*dz*width,z+dz*i*spacing-side*dx*width,side*dz,-side*dx);
+   }
+  }
+  avenue('新城北街',3.8,281,0,1,8,13,5.8);
+  avenue('新城南街',2,404,0,1,11,13,6);
+  for(const end of [-1,1]){
+   avenue('新城东西大街',end*18,388,end,0,10,13.5,5.8);
+   for(const lane of [312,472])avenue('新城横巷',end*21,lane,end,0,6,14.5,4.8);
+  }
+ }
+ // Hang lanterns on the masonry returns, beyond the open door leaves.
+ const wallLamps=[],brackets=[];
+ if(city.courtyard){
+  for(const side of [-1,1])for(const z of [gate.front+4.5,gate.back-4.5]){
+   const foot=city.groundAt(gate.x,z);
+   const head=new T.Vector3(gate.x+side*(gate.halfWidth-.67),foot+.57,z);
+   wallLamps.push(head);
+   brackets.push(new T.Vector3(head.x+side*.30,head.y,z));
+   southLamps.add(head);
+  }
+ }
+ const heads=anchors.concat(wallLamps);
  const metal=new T.MeshStandardMaterial({color:0x563c2b,metalness:.38,roughness:.55});
  const paper=new T.MeshStandardMaterial({map:silk,emissiveMap:silk,emissive:0xffcc85,roughness:.93,emissiveIntensity:0});
  const lamp=new T.Group();lamp.name='京城街灯';lamp.userData.anchors=anchors;lamp.userData.layout=layout;scene.add(lamp);
- function batch(geometry,material,height){
-  const mesh=new T.InstancedMesh(geometry,material,anchors.length);
-  const m=new T.Matrix4();anchors.forEach((v,i)=>mesh.setMatrixAt(i,m.makeTranslation(v.x,v.y+height,v.z)));lamp.add(mesh);
+ function batch(geometry,material,height,points=heads){
+  const mesh=new T.InstancedMesh(geometry,material,points.length);
+  const m=new T.Matrix4();points.forEach((v,i)=>mesh.setMatrixAt(i,m.makeTranslation(v.x,v.y+height,v.z)));lamp.add(mesh);
  }
- batch(new T.CylinderGeometry(.095,.15,2.25,8),metal,1.125);
+ batch(new T.CylinderGeometry(.095,.15,2.25,8),metal,1.125,anchors);
+ if(brackets.length)batch(new T.BoxGeometry(.70,.07,.075),metal,3.28,brackets);
  batch(new T.CylinderGeometry(.31,.22,.14,8),metal,2.26);
  batch(new T.CylinderGeometry(.31,.26,.65,8,1,true),paper,2.64);
  const ribParts=[];
@@ -100,7 +141,9 @@ export async function installNightLamps(scene,city,portals){
  const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(32,32,0,32,32,32);
  grad.addColorStop(0,'rgba(255,211,130,.78)');grad.addColorStop(.32,'rgba(255,166,74,.39)');grad.addColorStop(1,'rgba(255,145,60,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
  const halo=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1});
- batch(new T.PlaneGeometry(3.4,3.4).rotateX(-Math.PI/2),halo,.025);
+ batch(new T.PlaneGeometry(3.4,3.4).rotateX(-Math.PI/2),halo,.025,anchors.filter(p=>!southLamps.has(p)));
+ const southHalo=halo.clone();
+ if(southLamps.size)batch(new T.PlaneGeometry(9.5,9.5).rotateX(-Math.PI/2),southHalo,.028,anchors.filter(p=>southLamps.has(p)));
  const lights=Array.from({length:3},()=>{const l=new T.PointLight(0xffcf9c,0,14,2);scene.add(l);return l;});
  const previous=city.blocked;
  const cells=new Map(),cell=(i,j)=>i+','+j;
@@ -111,10 +154,12 @@ export async function installNightLamps(scene,city,portals){
  city.blocked=(x,z,...args)=>Boolean(cells.get(cell(Math.floor(x/4),Math.floor(z/4)))?.some(a=>Math.abs(x-a.x)<.24&&Math.abs(z-a.z)<.24))||previous(x,z,...args);
  let tile='',near=[];
  return function illuminate(night,p,inside){
-  paper.emissiveIntensity=.04+night*1.48;halo.opacity=night*.16;
+  paper.emissiveIntensity=.04+night*1.48;halo.opacity=night*.16;southHalo.opacity=night*.36;
   const id=Math.floor(p.x/3)+','+Math.floor(p.z/3);
-  if(tile!==id){tile=id;near=anchors.slice().sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p)).slice(0,3);}
+  if(tile!==id){tile=id;near=heads.slice().sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p)).slice(0,3);}
   lights.forEach((light,i)=>{const a=near[i];if(!a)return;light.position.copy(a);light.position.y+=2.63;
-   light.intensity=inside?0:night*34*(1-T.MathUtils.smoothstep(a.distanceTo(p),8,17));});
+   const street=southLamps.has(a);
+   light.distance=street?23:14;
+   light.intensity=inside?0:night*(street?78:34)*(1-T.MathUtils.smoothstep(a.distanceTo(p),street?12:8,street?25:17));});
  };
 }
