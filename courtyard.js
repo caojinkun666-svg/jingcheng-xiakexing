@@ -1,3 +1,4 @@
+import {liftStreetFences} from './barricades.js';
 import * as T from 'three';
 import {gate,buildDistrictGate} from './district-gate.js?v=39';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -18,9 +19,10 @@ export async function addCourtyard(scene,city){
   }
  }
  const area=count*count;
- const [heightData,clearanceData,ceilingsData,stepData,{scene:model}]=await Promise.all([
+ const [heightData,clearanceData,ceilingsData,stepData,oldFences,lowData,{scene:model}]=await Promise.all([
   readField('courtyard-height37.bin',area*2),readField('courtyard-clearance37.bin',(2*count-1)**2),
   readField('courtyard-ceilings39.bin',area),readField('southern-steps47.bin'),
+  readField('courtyard-fences158.bin',11683),readField('courtyard-low158.bin',25590),
   new GLTFLoader().loadAsync('assets/courtyard-scene-71.glb')
  ]);
  const heights=new Int16Array(heightData), clearance=new Uint8Array(clearanceData);
@@ -34,18 +36,29 @@ export async function addCourtyard(scene,city){
   if(i>=clearance.length)throw Error('南郊台阶索引异常');
   stairFloors.set(i,records.getInt16(p+4,true));clearance[i]=records.getUint8(p+6);
  }
+ const restored=new DataView(oldFences);
+ for(let i=0;i<restored.byteLength;i+=7){
+  const cell=restored.getUint32(i,true);stairFloors.set(cell,restored.getInt16(i+4,true));clearance[cell]=restored.getUint8(i+6);
+ }
+ const low=new Uint8Array(area),runs=new DataView(lowData);
+ for(let i=0;i<runs.byteLength;i+=6){const at=runs.getUint32(i,true);low.fill(runs.getUint8(i+5),at,at+runs.getUint8(i+4));}
+ function lowTop(x,z){
+  if(!inside(x,z)||inCut(x,z))return 0;
+  return low[Math.round((z-centerZ+half)/step)*count+Math.round((x+half)/step)]/100;
+ }
  const fineIndex=(x,z)=>Math.round((z-centerZ+half)/(step/2))*fineCount+Math.round((x+half)/(step/2));
  const inCut=(x,z)=>z>=gate.start-.20&&z<=gate.end+.20&&Math.abs(x-gate.x)<gate.halfWidth+.14;
  function passageClear(x,z){
   const frame=z>=gate.front-.42&&z<=gate.back+.42;
   return Math.abs(x-gate.x)<gate.halfWidth-(frame?.60:.33);
  }
- function headroom(x,z){
+ function headroom(x,z,lift=0){
   if(inCut(x,z))return passageClear(x,z)?(gate.ceiling-.68-1.85): -1;
   if(!inside(x,z))return Infinity;
   const col=Math.round((x+half)/(step/2)),row=Math.round((z-centerZ+half)/(step/2));
   const cm=clearance[row*fineCount+col];
   if(stairFloors.has(row*fineCount+col))return cm/100;
+  if(cm===255&&lift>0){const h=lowTop(x,z);if(h&&lift>=h+.025)return Infinity;}
   if(cm!==145)return cm===255?-1:cm/100;
   return Math.max(1.45,ceilings[Math.round(row/2)*count+Math.round(col/2)]/100);
  }
@@ -55,7 +68,7 @@ export async function addCourtyard(scene,city){
   return heights[r*count+c];
  }
  const oldBlocked=city.blocked,oldGround=city.groundAt;
- city.blocked=(x,z,jump=0)=>inside(x,z)?headroom(x,z)<jump||(z<249&&city.linkFacadeBlocked(x,z)):oldBlocked(x,z);
+ city.blocked=(x,z,jump=0)=>inside(x,z)?headroom(x,z,jump)<jump||(z<249&&city.linkFacadeBlocked(x,z,jump)):oldBlocked(x,z,jump);
  city.groundAt=(x,z,from)=>inCut(x,z)&&passageClear(x,z)?.05:inside(x,z)?Math.max(oldGround(x,z),floor+(stairFloors.has(fineIndex(x,z))?stairFloors.get(fineIndex(x,z))/100:Math.max(0,sample(x,z))*modelScale/10000)):oldGround(x,z,from);
  // The grid represents the upper walking surface here. Enter it from the stair foot.
  const previousStep=city.canStep;
@@ -64,10 +77,10 @@ export async function addCourtyard(scene,city){
   if(!inside(nx,nz)||inCut(nx,nz))return true;
   return Math.abs(city.groundAt(nx,nz)-city.groundAt(x,z))<.43;
  };
- city.courtyard={inside,half,centerZ,headroom};
+ city.courtyard={inside,half,centerZ,headroom,lowTop};
  city.venues.push({name:'南郊古建筑群',desc:'永定门外的古建筑群，可沿院墙与门道游览。',entry:new T.Vector3(.15*modelScale,0,centerZ-5.9*modelScale),yaw:Math.PI});
  city.venues.push({name:'新城区十字街',desc:'新城区主街交会处，两侧巷内可遇到商贩、匠人和巡街人。',entry:new T.Vector3(0,0,388)});
  model.name='南郊古建筑群';model.scale.setScalar(modelScale);model.position.set(0,floor,centerZ);
- scene.add(model);buildDistrictGate(scene,city.M);
+ scene.add(model);city.fenceTemplate=liftStreetFences(model);buildDistrictGate(scene,city.M);
  city.venues.push({name:'新城门',desc:'穿过门洞可往返永定门外的商街与南郊新城区。',entry:new T.Vector3(gate.x,0,246),yaw:Math.PI});
 }

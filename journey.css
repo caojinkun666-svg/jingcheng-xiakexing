@@ -1,0 +1,124 @@
+#opening[open]{background:#152329 url("assets/opening69.webp") center/cover no-repeat;display:block}
+#opening::before,#opening::after{display:none}
+#opening[open]::before{content:"";display:block;inset:0;position:absolute;z-index:0;background:linear-gradient(0deg,#06191bea,transparent 54%);filter:none}
+#opening [hidden],#arrival-film[hidden],#reward-slip[hidden],#step-guide[hidden],#play-help:not([open]){display:none!important}
+.title-sheet{position:absolute;z-index:2;bottom:9%;left:50%;width:min(92vw,560px);transform:translateX(-50%);box-sizing:border-box;text-align:center}
+#title-home nav,.title-choices{display:flex;align-items:center;justify-content:center;gap:10px}
+#opening .title-sheet button{min-height:42px;padding:9px 22px;border:1px solid #a39875;background:#112926ec;color:#f6e6be;letter-spacing:.08em;font:600 16px/1.25 "KaiTi","STKaiti",serif}
+#opening #title-start,#opening #title-enter:not(:disabled),#opening #title-apply{color:#232c25;background:#ead5a7;border-color:#fce5ad;box-shadow:0 2px 14px #070e0f50}
+#opening .title-sheet button:is(:hover,:focus-visible){border-color:#f9df9d;filter:brightness(1.17)}
+#opening .title-sheet button:disabled{opacity:.5}
+.title-paper{width:min(94vw,510px);background:linear-gradient(156deg,#193631fa,#102321fc);border:1px solid #af9967;box-shadow:0 10px 45px #06110f90;padding:clamp(15px,2.4vw,32px);color:#f1e3c4;bottom:50%;transform:translate(-50%,50%)}
+.title-paper h1{font:600 clamp(22px,4vw,33px)/1.1 "KaiTi",serif;letter-spacing:.16em;margin:0 0 17px;color:#ffebbf}
+.traveller-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 18px}
+#opening .traveller-list button{padding:4px 4px 8px;border-color:#697766}
+.traveller-list button img{display:block;width:100%;height:clamp(78px,17vh,150px);object-fit:contain;background:#c7b68e}
+.traveller-list button span{display:block;margin-top:7px}
+#opening .traveller-list button[aria-pressed=true]{border-color:#ffdb91;box-shadow:inset 0 0 0 1px #eac37c}
+#title-options label{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;margin:12px auto;color:#f0e2c5}
+#title-options input[type=range]{grid-column:1/-1;width:100%}
+#title-options input{accent-color:#d4b675}.title-choices{margin-top:15px}
+#opening:not([data-page=choose]) .intro-actions{display:none}
+#opening[data-page=choose] .intro-actions{bottom:3%;right:50%;transform:translateX(50%);width:min(92%,500px);max-width:95%;padding:8px 18px}
+#opening .intro-progress{flex:1}.at-title #player-tools,body.in-prologue #player-tools{visibility:hidden}
+#hunger-hud{position:fixed;right:clamp(10px,2.4vw,38px);top:clamp(12px,2.5vh,28px);z-index:4;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;min-width:126px;padding:8px 13px;color:#efdfb8;background:linear-gradient(110deg,#142a23ee,#1c302bbb);border:1px solid #a69566a1;border-radius:3px;font:600 14px/1.1 "Microsoft YaHei",sans-serif;pointer-events:none}
+#hunger-hud meter{width:65px;height:9px;appearance:none;background:#495347;border-radius:2px}
+#hunger-hud meter::-webkit-meter-bar{background:#495347;border:0;height:6px}#hunger-hud meter::-webkit-meter-optimum-value{background:#bcb77a}
+#hunger-hud.hungry{color:#ffe0ac;border-color:#d7a66b}#hunger-hud.hungry meter::-webkit-meter-optimum-value{background:#e3a467}
+#player-tools[aria-label]{display:flex!important;align-items:center;gap:0;left:max(12px,2vw);bottom:max(12px,2.5vh);padding:3px 5px;background:linear-gradient(100deg,#162c25eb,#25382ddc);border:1px solid #b7a071ad;border-radius:4px}
+#player-tools[aria-label]>button,#player-tools #open-settings{display:grid!important;place-items:center;gap:2px;min-width:47px;width:auto;max-width:none;border:0;margin:0;padding:5px 7px;background:none;color:#ebdfc4;cursor:pointer;font:600 13px/1.15 "Microsoft YaHei",sans-serif}
+#player-tools>button:hover{background:#b4a37724}#player-tools[aria-label]>button img{width:30px;height:30px;object-fit:contain}
+#player-tools kbd{display:none}
+.panel-links{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0}
+.panel-links button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;margin:0;float:none;color:#e9dfc4;background:#213d32;border:1px solid #928260;border-radius:2px}
+.panel-links button img{width:24px;height:24px;object-fit:contain}.panel-links button#fullscreen,.panel-links button#street-chat,.panel-links button#perspective,.panel-links button#overview{position:static;inset:auto;transform:none;width:auto;height:auto;min-width:0;min-height:0}
+.panel-links #summon-mount kbd{display:none}
+#characters #hero-card,#characters #quest{position:relative;inset:auto;box-sizing:border-box;width:100%;max-width:none;transform:none;margin:9px 0 0;display:block}
+#characters #hero-card{padding-left:19px}#characters #hero-card .hero-portrait{display:none}
+#characters #hero-card .hero-account{margin:0 3px}#characters #hero-rank{position:relative;float:right;inset:auto;transform:none}
+#characters #quest .eyebrow,#characters #quest h2,#characters #quest p{margin:.3em 0}
+#characters,#game-settings,#pack{max-height:90dvh;overflow:auto}
+#characters #open-journal,#characters #quest-map{float:none}
+#play-help[open]{position:fixed;z-index:15;left:50%;top:47%;transform:translate(-50%,-50%);max-height:70vh;overflow:auto;width:min(440px,88vw)}
+#step-guide{position:fixed;z-index:6;top:48%;left:50%;transform:translate(-50%,-50%);padding:11px 19px;text-align:center;max-width:85vw;color:#fff1ce;background:linear-gradient(90deg,#16291f05,#142a24e8 16%,#142a24e8 84%,#16291f05);text-shadow:0 1px 3px #000;pointer-events:none;font:600 clamp(15px,2vw,21px)/1.55 "KaiTi","Microsoft YaHei",serif}
+body:has(dialog[open]) #step-guide,body.in-prologue :is(#step-guide,#hunger-hud,#prompt,#toast,#npc-labels,#combat-target){visibility:hidden}
+#arrival-film{position:fixed;inset:0;z-index:12;pointer-events:none;display:grid;align-items:end;justify-items:center;padding:6vh 3vw 12vh;background:linear-gradient(#08110f 0 4%,transparent 4% 84%,#08110f70 92%,#08110f 96%);box-sizing:border-box}
+#arrival-subtitle{margin:0;max-width:min(84vw,670px);padding:7px 18px;color:#fff1cb;text-shadow:0 2px 4px #000;background:#15251fd6;text-align:center;font:600 clamp(17px,2.5vw,26px)/1.55 "KaiTi",serif}
+#skip-arrival{pointer-events:auto;position:absolute;bottom:4.5vh;right:3vw;color:#f1dfb9;background:#1a2e26df;border:1px solid #a68f62;padding:6px 12px}
+#reward-slip{position:fixed;z-index:14;top:21%;left:50%;transform:translateX(-50%);max-width:85vw;padding:13px 26px;text-align:center;background:linear-gradient(115deg,#162a24f7,#273e31f5);border-block:2px solid #d8bb7e;color:#f3e6c9;pointer-events:none}
+#reward-slip strong{font:600 clamp(18px,2.6vw,25px)/1.35 "KaiTi",serif;color:#ffdf95}
+#reward-slip output,#reward-slip small{display:block;margin-top:5px}#reward-slip output{color:#f4cb80}
+body.play-captured #world{cursor:none!important}
+body.in-prologue #arrival-film,body.in-prologue #arrival-film *{cursor:none!important}
+@media(max-width:540px){#player-tools[aria-label]>button{min-width:44px;padding:4px 5px}.title-sheet{width:min(94vw,410px)}#title-home nav{gap:5px}#opening #title-home button{padding:10px 15px}#opening[data-page=choose] .intro-actions{left:auto}}
+@media(max-height:510px){.title-paper{padding:10px}.title-paper h1{font-size:18px;margin:0 0 6px}.traveller-list{margin:0}.traveller-list button img{height:65px}}
+
+
+/* The map, district and quick-travel list share an anchor as the viewport changes. */
+body{--hud-edge-x:max(12px,env(safe-area-inset-left));--hud-edge-y:max(12px,env(safe-area-inset-bottom));--map-edge:clamp(100px,8.6vw,132px)}
+#city-info{position:fixed;top:max(12px,env(safe-area-inset-top));left:var(--hud-edge-x);display:grid;grid-template-columns:var(--map-edge) auto;grid-template-areas:"map brand" "district .";align-items:start;gap:8px 14px;z-index:4;pointer-events:none}
+#city-info #minimap{position:static;grid-area:map;width:100%;padding:3px;pointer-events:auto}
+#city-info #minicanvas{width:100%;height:auto;aspect-ratio:1}
+#city-info #minimap span{font:600 10px/1.3 "Microsoft YaHei",sans-serif;letter-spacing:0;padding:3px}
+#city-info #city-brand{position:static;grid-area:brand;display:flex;align-items:center;gap:10px;padding-top:2px}
+#city-brand h1{margin:0;font-size:clamp(16px,1.55vw,23px);letter-spacing:.15em}
+#city-brand small{font-size:10px;letter-spacing:.12em}
+#city-brand .seal{font-size:23px;padding:5px 8px}
+#city-info #district-panel{grid-area:district;position:relative;inset:auto;transform:none;width:max(145px,var(--map-edge));padding:8px 10px;border-color:#b59b6882;background:linear-gradient(108deg,#27382ef2,#1d2c24ea);pointer-events:auto;color:#f7edd9}
+#district-panel .eyebrow{font:600 8px/1.2 system-ui,sans-serif;letter-spacing:.16em}
+#district-panel h2{font:600 16px/1.3 "Songti SC","SimSun",serif;letter-spacing:.06em;margin:2px 0 4px}
+#district-panel p,#district-panel summary{font:11px/1.45 "Microsoft YaHei",sans-serif;margin:3px 0}
+#district-panel p:empty{display:none}
+#district-panel summary{color:#f1d39c}
+#district-panel details[open] #places{max-height:min(220px,27dvh);overscroll-behavior:contain}
+#district-panel #places button{padding:5px 3px;font-size:12px}
+
+/* The two banks remain independently clickable while the gap stays playable. */
+#hud-controls{position:fixed;z-index:5;bottom:var(--hud-edge-y);inset-inline:var(--hud-edge-x) max(12px,env(safe-area-inset-right));display:flex;align-items:end;justify-content:space-between;gap:12px;pointer-events:none}
+#hud-controls .action-dock,#screen-tools{pointer-events:auto;border:1px solid #b69c6ca3;border-radius:5px 2px;background:linear-gradient(115deg,#203c32f2,#142b25ed);box-shadow:0 3px 12px #06140c55}
+#hud-controls .action-dock{width:clamp(235px,20vw,280px);padding:2px 4px}
+#hud-controls #field-tools,#hud-controls #player-tools[aria-label]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;position:static;inset:auto;transform:none;gap:0;width:100%;max-width:none;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+#hud-controls #field-tools{border-bottom:1px solid #bba47155}
+#hud-controls #player-tools[aria-label]>button{grid-area:auto}
+#hud-controls :is(#player-tools[aria-label],#field-tools)>button{display:grid!important;position:relative!important;inset:auto!important;transform:none!important;place-items:center;align-content:center;gap:2px;width:100%!important;max-width:100%;height:auto!important;min-width:0;min-height:45px;margin:0;padding:3px 0;border:0;box-shadow:none;background:transparent;color:#f8efd9;font:600 12px/1.12 "Microsoft YaHei",sans-serif;white-space:nowrap;letter-spacing:normal}
+#hud-controls :is(#player-tools,#field-tools)>button img{display:block;width:25px;height:25px;object-fit:contain;filter:drop-shadow(0 1px 1px #121e15)}
+#hud-controls #climate span{display:inline}
+#hud-controls #field-tools [aria-pressed=false] img{filter:grayscale(.8);opacity:.75}
+#screen-tools{display:grid;width:max-content;padding:3px 6px}
+#screen-tools .camera-row,#screen-tools .guide-row{display:flex;align-items:stretch;justify-content:space-between;gap:2px}
+#screen-tools .camera-row{border-bottom:1px solid #bba47155}
+#screen-tools :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1 1 auto;position:static;inset:auto;transform:none;min-width:0;min-height:31px;height:auto;margin:0;padding:3px 7px;white-space:nowrap;background:none;border:0;border-radius:2px;box-shadow:none;text-decoration:none;color:#efdfbb;font:500 12px/1.22 "Microsoft YaHei",sans-serif}
+#screen-tools #fullscreen svg{width:15px;height:15px}
+#hud-controls :is(button,a):is(:hover,:focus-visible){background:#a7935b38;color:#fff1c5;outline:1px solid #dccc9d;outline-offset:-2px}
+body:is(.at-title,.in-prologue) :is(#city-info,#hud-controls,#hunger-hud){display:none}
+body.palace-interior #screen-tools #overview{display:none}
+@media(max-width:740px),(max-height:575px){
+ body{--hud-edge-x:max(7px,env(safe-area-inset-left));--hud-edge-y:max(7px,env(safe-area-inset-bottom));--map-edge:90px}
+ #city-info{top:max(7px,env(safe-area-inset-top));gap:4px 8px;grid-template-areas:"map brand" "map district";grid-template-rows:auto 1fr}
+ #city-info #city-brand{padding-top:0}
+ #city-brand .seal,#city-brand small,#district-panel .eyebrow{display:none}
+ #city-info #district-panel{width:148px;padding:5px 7px}
+ #district-panel h2{font-size:14px;margin-bottom:1px}
+ #district-panel p,#district-panel summary{font-size:10px;margin:2px 0}
+ #hud-controls .action-dock{width:230px}
+ #screen-tools :is(button,a){padding:3px 4px;font-size:11px}
+}
+@media(max-width:680px) and (orientation:portrait),(max-width:540px){
+ #hud-controls{display:grid;justify-content:stretch;gap:4px}
+ #hud-controls .action-dock,#hud-controls #screen-tools{width:min(100%,360px);justify-self:center}
+ #hud-controls .action-dock{grid-row:2}
+ #hud-controls :is(#player-tools[aria-label],#field-tools)>button{min-height:35px;font-size:11px;gap:1px;padding:1px 0}
+ #hud-controls :is(#player-tools,#field-tools)>button img{width:21px;height:21px}
+ #screen-tools{padding:1px 4px}
+ #screen-tools :is(button,a){min-height:24px}
+ #prompt{bottom:calc(var(--hud-edge-y) + 143px);max-width:94vw;white-space:normal;text-align:center}
+}
+@media(max-width:470px){
+ #city-info #minimap span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0;font-size:9px}
+ #step-guide{width:max-content;box-sizing:border-box;max-width:90vw}
+ #city-info #hunger-hud{grid-row:3;grid-column:1/3;justify-self:start;position:static;min-width:0;padding:4px 7px;font-size:11px;gap:5px}
+ #city-info #hunger-hud meter{width:40px}
+}
+
+body.play-look-fallback,body.play-look-fallback #world{cursor:none!important}
+body.play-look-fallback > :not(#world):not(dialog),body.play-look-fallback > :not(#world):not(dialog) *{pointer-events:none!important}

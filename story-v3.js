@@ -52,7 +52,7 @@ function loadState(){
  }catch{}
  return fresh;
 }
-export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=>{},onAccept=()=>{},onUpdate=()=>{},onCollapse,clearMovement,capturePlace,restorePlace,escortReady=()=>true}){
+export function createStory({getNPCs,onComplete,onReward=()=>{},toast,onLine=()=>{},onChoice=()=>{},onAccept=()=>{},onUpdate=()=>{},onCollapse,clearMovement,capturePlace,restorePlace,escortReady=()=>true}){
  let state=loadState(),speaker=null,tracking=errands.find(j=>j.id===state.tracking)||null;
  state.questExperience=totalExperience(state);
  $('hero-rank').onclick=()=>{clearMovement();$('rank-panel').showModal();};
@@ -143,6 +143,7 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
    const meter=$('hero-fullness');
    meter.textContent=value?value+'/100':'空腹 '+Math.ceil(seconds)+'秒';
    meter.dataset.low=String(value<60);
+   $('food-meter').value=value;$('food-number').value=value+'/100';$('hunger-hud').classList.toggle('hungry',value<60);
    $('hunger-advice').hidden=value>=60;
    if(value<60&&!hungerWarned)toast('饱食度低于 60，去商店购买食物，再到背包点击「食用」。');
    hungerWarned=value<60;
@@ -200,20 +201,30 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
   const backToLedger=settling&&state.escortTour;
   if(scene.id==='escort'&&!escortReady()){toast('顾衡还在跟上来，等他到阶前再交底册。');return;}
   if(state.cash+(action.reward||0)<0){$('talk-text').textContent='掌柜替你留着钥匙。还差 '+(-action.reward-state.cash)+' 文，去周铁匠处接短镖，或帮街坊办事就能凑齐。';onLine(speaker,$('talk-text').textContent);return;}
-  const receipt=gainExperience(30);
+  const receipt=gainExperience(30),giver=speaker,newItem=action.item&&!state.items.includes(action.item)?action.item:null;
   state.cash+=action.reward||0;state.xp+=3;state.rep++;award(action.skill);
-  if(action.item&&!state.items.includes(action.item))state.items.push(action.item);
+  if(newItem)state.items.push(newItem);
   if(action.route)state.route=action.route;if(action.memory)state.memory=action.memory;
   if(action.escortFlag&&!state.escortFlags.includes(action.escortFlag))state.escortFlags.push(action.escortFlag);
   if(settling)state.escortReceipts.push(order.id);
   if(backToLedger)state.escortTour=false;
-  state.log.push(scene.title+' · '+(settling?'交割'+order.goods:action.label));state.node=backToLedger?'end':action.next;state.mainAccepted=!awaitingAcceptance(state.node);tracking=null;
+  const money=action.reward||0;
+  const rewards=[receipt,'名声 +'+(action.skill==='声望'?2:1)];
+  if(newItem)rewards.push('获「'+newItem+'」');
+  const details=rewards.join(' · ');
+  const payment=money?' · '+(money>0?'所得 ':'支出 ')+Math.abs(money)+' 文':'';
+  state.log.push(scene.title+' · '+(settling?'交割'+order.goods:action.label)+'　'+details+payment);
+  state.node=backToLedger?'end':action.next;state.mainAccepted=!awaitingAcceptance(state.node);tracking=null;
   save();close();
   if(backToLedger&&!$('story-journal').open)$('story-journal').showModal();
-  if(order?.start===scene.id)onAccept('delivery');
-  else if(['gate','lamp0','job','relief'].includes(scene.id))onAccept(scene.id);
+  const acceptance=order?.start===scene.id?'delivery':['gate','lamp0','job','relief'].includes(scene.id)?scene.id:null;
+  if(acceptance)onAccept(acceptance);
   if(scene.id==='lamp7')onComplete();
-  toast(receipt+' · '+(action.reward>0?'所得 '+action.reward+' 文 · ':'')+(backToLedger?'交割已记入镖单簿':(current()?.objective||'京城有家 · 主线完成')));
+  const lines={gate:'文牒验过了，进城吧。到八角酒楼找乔掌柜，他认得镖局的人。',inn:'房牌收好。杜镖头在二楼，我替你留着热茶。',playReceipt:'这箱戏衣赶上头场了。辛苦，十六文镖银，请点收。',
+    sealReceipt:'有你把关，这本粮簿总算能让人放心了。',wageReceipt:'脚钱一文不少，伙计们托我谢谢你。',
+    lamp7:'这一盏能亮起来，也有你的功劳。多谢了！',escort:'底册安全到了。多亏你护我走这一程。'};
+  const thanks=lines[scene.id]||(money>0?'辛苦跑这一趟，钱给你点齐了，收好。':money<0?'钱已点清，收据你拿好。':'事情办妥了，多谢相助。');
+  onReward({person:giver,title:settling?order.goods+' · 交镖完成':scene.title+' · 已办妥',money,receipt:details,line:thanks,speak:!acceptance});
  }
  function sideActions(npc,options){
   for(const job of errands){
@@ -224,7 +235,7 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
    }else if(npc.id===job.to&&status===1){
     options.push([job.name,()=>page(job.name,job.found,[['收好，回去复命',()=>{state.side[job.id]=2;tracking=job;save();close();toast('回去找'+name(job.giver));}]])]);
    }else if(npc.id===job.giver&&status===2){
-    options.push(['交差 · '+job.name,()=>page(job.name,job.back,[['收下 '+job.pay+' 文',()=>{if(state.side[job.id]!==2)return;const receipt=gainExperience(40);state.side[job.id]=3;state.cash+=job.pay;state.xp+=4;state.rep++;award(job.skill);if(tracking===job)tracking=null;state.log.push('街坊差事 · '+job.name);save();close();toast('差事办妥 · '+receipt+' · '+job.skill+' +1');}]])]);
+    options.push(['交差 · '+job.name,()=>page(job.name,job.back,[['收下 '+job.pay+' 文',()=>{if(state.side[job.id]!==2)return;const receipt=gainExperience(40);state.side[job.id]=3;state.cash+=job.pay;state.xp+=4;state.rep++;award(job.skill);if(tracking===job)tracking=null;state.log.push('街坊差事 · '+job.name+'　所得 '+job.pay+' 文 · '+receipt);save();close();onReward({person:npc,title:job.name+' · 差事完成',money:job.pay,receipt:receipt+' · '+job.skill+' +1',line:'这趟多亏你。说好的酬劳，拿好！'});}]])]);
    }
   }
  }
@@ -237,7 +248,7 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
   if(first){$('talk-action').textContent=first[0];$('talk-action').onclick=()=>{onChoice(first[0]);first[1]();};}
   for(const [label,fn] of rest)button(choices,label,()=>{onChoice(label);fn();});
  }
- const streetNews={gate:'「南门左边那位好说话，递文牒给他就是。」',inn:'「闻见酒香没？顺着酒旗进去，一楼门内找姓乔的。」',accounts:'「陈五那天来回跑了六趟。乔掌柜有账，你去八角楼问。」',minister:'「南郊那位大人没坐轿子，亲自在数米袋。」',escort:'「进皇城找西侧宿卫。宫门里有宫门里的规矩，脚夫进不去。」',gift:'「阿梨抱着一盏灯，在灯会街口等了好一会儿了。」',home:'「东北宅院的门环新打过，我还替你试了试，响得很！」'};
+ const streetNews={gate:'「南门左边那位好说话，递文牒给他就是。」',inn:'「闻见酒香没？顺着酒旗进去，一楼门内找姓乔的。」',accounts:'「陈五那天来回跑了六趟。乔掌柜有账，你去八角楼问。」',minister:'「南郊那位大人没坐轿子，亲自在数米袋。」',escort:'「进皇城找西侧宿卫。宫门里有宫门里的规矩，脚夫进不去。」',gift:'「阿梨抱着一盏灯，在灯会街口等了好一会儿了。」',home:'「南城宅院的门环新打过，我还替你试了试，响得很！」'};
  function smallTalk(n){
   const late=(current()?.chapter??4)>=2;
   if(n.id==='host')return state.node==='end'?'「房里那盏灯还亮着？哪天回来吃饭，这儿总有一双筷子。」':late?'「那口粥锅得常搅。你坐一坐，我手上这勺撂不开。」':'「先喝口水。求人带东西的爱坐门边，想安稳吃饭的都上楼。」';
@@ -298,7 +309,15 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
      save();toast('已读取手动存档');return true;
    }
  });
- $('open-journal').onclick=()=>$('story-journal').showModal();
+ function openJournal(){clearMovement();if(!$('story-journal').open)$('story-journal').showModal();}
+ $('open-journal').onclick=openJournal;
+ $('character-journal').onclick=()=>{$('characters').close();openJournal();};
+ window.addEventListener('keydown',e=>{
+   if(e.code!=='KeyJ'||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+   if($('story-journal').open){e.preventDefault();$('story-journal').close();return;}
+   if(document.body.classList.contains('at-title')||document.querySelector('dialog[open]'))return;
+   e.preventDefault();openJournal();
+ });
  $('cancel-main').onclick=()=>{state.mainAccepted=false;state.mainPaused=true;save();toast('已取消主线，可在游记中接续当前进度');};
  $('journal-main').onclick=()=>{const taking=!!current()&&!state.mainAccepted;state.mainPaused=false;state.mainAccepted=!!current();tracking=null;save();$('story-journal').close();if(taking)onAccept('journal');};
  $('take-escort').onclick=()=>{
@@ -308,5 +327,5 @@ export function createStory({getNPCs,onComplete,toast,onLine=()=>{},onChoice=()=
    save();$('story-journal').close();toast(current().objective);
  };
  $('restart-story').onclick=()=>{if(!window.confirm('重新游历将清除本轮剧情、差事和钱袋记录。手动存档会保留。确定重新开始？'))return;localStorage.removeItem(key);localStorage.removeItem('jingcheng-story03');localStorage.removeItem('jingcheng-cash');state=loadState();state.questExperience=totalExperience(state);tracking=null;save();};
- update();return {isQuestNpc:id=>questNpcIds.has(id),update,talk,advanceHunger,setPet(id){if((state.pet??null)!==id){state.pet=id;save();}},get cargoKey(){return state.mainAccepted&&!state.mainPaused?loads.get(state.node):null;},get actionFactor(){return effectiveness(state.foodReserve);},get target(){return target();},get guideTarget(){return (tracking&&sideTarget(tracking))||(state.mainAccepted&&!state.mainPaused&&current()?.npc)||null;},get stage(){return state.node;},get speaker(){return speaker;},get state(){return state;}};
+ update();return {savePosition(){const p=capturePlace?.();if(p)state.place=p;persist();},isQuestNpc:id=>questNpcIds.has(id),update,talk,advanceHunger,setPet(id){if((state.pet??null)!==id){state.pet=id;save();}},get cargoKey(){return state.mainAccepted&&!state.mainPaused?loads.get(state.node):null;},get actionFactor(){return effectiveness(state.foodReserve);},get target(){return target();},get guideTarget(){return (tracking&&sideTarget(tracking))||(state.mainAccepted&&!state.mainPaused&&current()?.npc)||null;},get stage(){return state.node;},get speaker(){return speaker;},get state(){return state;}};
 }

@@ -1,0 +1,105 @@
+/* Drawn from the gold key-fret frames and cloud silk already used at the lantern fair. */
+:root{
+  --capital-ink:#152d2b;--capital-ivory:#fff2d2;--capital-gold:#d5b57b;
+  --capital-edge:#ad8b59;--capital-text:#302b23;--capital-muted:#665c49;
+  --capital-weave:url("events/lantern/cloud-pattern.svg");
+  --capital-rule:url("events/lantern/option-frame.svg") 18 / 13px / 0 stretch;
+  --capital-dark:var(--capital-weave) 60% 48%/370px auto,linear-gradient(124deg,#25443df5,#142f2df9 58%,#182e2cf7);
+  --capital-silk:var(--capital-weave) 88% 37%/550px auto,linear-gradient(124deg,#f9f3e5,#f2e8d3 64%,#eadcc0);
+  --capital-title:"Songti SC","STSong","SimSun",serif;
+}
+body:has(>#world) :is(#district-panel,#hunger-hud,#quest,#play-help,#reward-slip,#resume-look,#combat-target,#step-guide){
+  background:var(--capital-dark);color:var(--capital-ivory);
+  border:1px solid var(--capital-edge);border-image:var(--capital-rule);border-radius:0;
+  box-shadow:inset 0 0 0 1px #152c29,0 3px 12px #07151355;
+}
+#city-info #minimap,#hud-controls .action-dock,#hud-controls #screen-tools{
+  color:var(--capital-ivory);background:var(--capital-dark);border:1px solid var(--capital-edge);
+  border-image:var(--capital-rule);border-radius:0;box-shadow:0 2px 9px #08161466;
+}
+#city-info #minimap{padding:5px 5px 2px}
+#city-info #minimap span{color:#f5dfaf;letter-spacing:.045em}
+#city-info #district-panel{background:var(--capital-dark)}
+#city-info #district-panel h2,#quest h2,#play-help summary{font-family:var(--capital-title);color:#fff2d7}
+#quest .eyebrow,#district-panel .eyebrow,#quest-count{color:#f2c986}
+#quest #quest-text{color:#f0e8d6;line-height:1.65}
+#quest :is(#quest-map,#open-journal,#restart-story),#screen-tools :is(button,a){
+  color:#f4e6c8;border-color:#b99a644d;background-color:transparent;
+}
+#hud-controls :is(button,a):is(:hover,:focus-visible),#quest button:is(:hover,:focus-visible){
+  color:#fff1cc;background-color:#b39a5a30;outline:1px solid #e1bc7b;outline-offset:-2px;
+}
+#reward-slip strong{font-family:var(--capital-title);letter-spacing:.12em;color:#ffe5a7}
+#reward-slip output{font-variant-numeric:tabular-nums;color:#ffdc98}
+#reward-slip small{color:#e5dac3}
+#hunger-hud meter{accent-color:#caaf73}
+#hunger-hud:not(.hungry) meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#8ba999,#ddd09e)}
+#combat-meter{background:#412927}
+#combat-meter b{background:linear-gradient(90deg,#8f3730,#bb5140 72%,#e79c67)}
+body>dialog:not(#opening){
+  border:1px solid var(--capital-edge);border-image:var(--capital-rule);border-radius:1px;
+  box-shadow:0 12px 44px #07151485,0 2px 7px #18262155;
+  scrollbar-width:thin;scrollbar-color:#9a8664 #e6d9bf;
+}
+body>dialog:not(#opening)::backdrop{background:#07171391;backdrop-filter:none}
+body>dialog:is(#companions,#save-panel,#food-shop,#pack,#characters,#game-settings,#weather-panel,#map,#detail,#story-journal,#street-log,#talk){
+  color:var(--capital-text);background:var(--capital-silk);
+}
+body>dialog:is(#activities,#equipment,#rank-panel){color:var(--capital-ivory);background:var(--capital-dark)}
+body>dialog :is(.folio-top,.folio-heading,.event-bar,.chat-head),body>dialog:is(#food-shop,#equipment)>header{
+  color:var(--capital-ivory);background:var(--capital-dark);
+  border-bottom:3px double var(--capital-edge);box-shadow:inset 0 1px #dbbe8638;
+}
+body>dialog :is(.folio-top,.folio-heading,.event-bar,.chat-head) h2,body>dialog:is(#food-shop,#equipment)>header h2{
+  margin-block:0;font-family:var(--capital-title);letter-spacing:.14em;color:#fff0cf;
+}
+body>dialog :is(.folio-top,.folio-heading,.event-bar,.chat-head,header) :is(button,a){
+  color:#ffefce;border-color:#ba9b645e;
+}
+body>dialog :is(button,input,select,textarea,summary,a):focus-visible{
+  outline:2px solid #c1853e;outline-offset:2px;
+}
+#characters .skin-options button,#companions .pet-choice,#food-shop .food-shelves article,#pack #story-pack button{
+  background:linear-gradient(135deg,#fffbef,#f2e6ce);border:1px solid #c2ac84;
+  border-radius:2px;box-shadow:inset 0 0 0 2px #fff9eb80;
+}
+#characters .skin-options button[aria-pressed=true],#companions .pet-choice[aria-pressed=true],#pack #story-pack button[aria-pressed=true]{
+  border-color:#58766b;outline:2px solid #527161;outline-offset:-3px;background:linear-gradient(135deg,#f8f4df,#dcdcc3);
+}
+#characters #hero-card{background:var(--capital-dark);border-image:var(--capital-rule);border-radius:0;color:var(--capital-ivory)}
+#game-settings #preferences-form,#pack #pack-sheet,#story-journal .journal-paper,#talk #talk-text,#food-shop .shop-bottom{color:var(--capital-text)}
+#pack #story-pack{background:#eee4ce}
+#pack #pack-sheet,#story-journal .journal-paper{background:var(--capital-silk)}
+#game-settings #preferences-form :is(label,output),#talk :is(#talk-title,#chat-last){color:#273b32}
+#game-settings #preferences-form small,#pack .pack-meta{color:#64593f}
+#game-settings input:not([type=range]):not([type=checkbox]),#weather-panel select,#talk :is(textarea,input:not([type=button])){
+  background:#fff9ed;border-color:#b7a17c;color:#27372f;
+}
+#game-settings input,#weather-panel input,#rank-meter{accent-color:#496656}
+#map #bigcanvas,#activities .event-cover,#equipment .armory-card{
+  border:1px solid #b39a6c;box-shadow:0 1px 5px #3a321e45;
+}
+#map .atlas-key,#map .atlas-help{color:#423c2d}
+#map .atlas-heading{border-block:1px solid #bba474}
+#detail h2,#street-log h2,#journal-heading,#pack-item-name{font-family:var(--capital-title)}
+#detail #desc,#talk #talk-text{line-height:1.85}
+#talk #talk-name,#talk #talk-role,#street-log .chat-head h2{color:#fff0ce}
+#activities .event-cover .event-arrow{color:#fff2d1;border-color:#d5b67d;background-color:#162e26b3}
+#play-help #play-help-body{color:#efe5d2}
+#rank-panel .rank-orbit{border-color:#b79b69}
+html:has(#capital-event-panels) :is(#endPanel,#pausePanel,#helpPanel){
+  border:1px solid var(--capital-edge);border-image:var(--capital-rule);border-radius:0;background:var(--capital-dark);color:var(--capital-ivory);
+}
+html:has(#capital-event-panels) dialog{
+  background:var(--capital-silk);color:var(--capital-text);border:1px solid var(--capital-edge);border-image:var(--capital-rule);
+}
+html:has(#capital-event-panels) #modal .options button{border-color:#b89e70}
+html:has(#capital-event-panels) :is(#endPanel,#pausePanel,#helpPanel,#modal) h2{font-family:var(--capital-title);letter-spacing:.09em}
+@media(max-width:680px){
+  body>dialog:not(#opening){border-image-width:9px}
+  body>dialog :is(.folio-heading,.folio-top,.chat-head) :is(button,a),#food-shop header button,#equipment header button{min-width:32px;min-height:32px}
+  #reward-slip strong{letter-spacing:.05em}
+}
+@media(forced-colors:active){
+  body>dialog,#hud-controls nav,body #quest{border-image:none;border:1px solid CanvasText}
+}

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {qingyangPlot,estateAt} from './landmark-layout.js';
+import {southStreets} from './street-right-of-way.js';
 import {gate} from './district-gate.js?v=39';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
@@ -12,6 +14,8 @@ export async function installNightLamps(scene,city,portals){
  for(const g of city.mapGates)approaches.push({...g,half:3.65,depth:g.offset+4});
  const feet=[[0,0],[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]];
  function footing(x,z){
+  // Include the outer rim, lantern overhang and a player's clearance outside the kerb.
+  if(city.streetOverlaps(x,z,.85,.85))return null;
   if(approaches.some(a=>{
    const dx=x-a.x,dz=z-a.z,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
    return Math.abs(c*dx-s*dz)<a.half && Math.abs(s*dx+c*dz)<a.depth;
@@ -30,10 +34,10 @@ export async function installNightLamps(scene,city,portals){
  const estate=city.venues.find(v=>v.name==='宅院');
  const courts=[
   ['会街别院',92,121,181.5,208.5],['会街军营',-133,-104,199.5,226.5],
-  ['青羊宫',-11.2,11.2,-204.5,-185.5],['含元殿前庭',-34,34,-44,-31],
+  ['青羊宫',qingyangPlot.x-4.5,qingyangPlot.x+14.5,qingyangPlot.z-11.2,qingyangPlot.z+11.2],['含元殿前庭',-34,34,-44,-31],
   ['南郊佛殿前庭',-4.2,13.6,502.6,519],
  ];
- if(estate)courts.push(['宅院',estate.x-11.2,estate.x+11.2,estate.z+9.7,estate.z+16.5]);
+ if(estate){const a=estateAt(-5.6,8.25),b=estateAt(5.6,4.85);courts.push(['宅院',a.x,b.x,a.z,b.z]);}
  for(const [name,left,right,back,front] of courts){
   const corners=[];
   for(const x of [left,right])for(const z of [back,front]){
@@ -71,32 +75,35 @@ export async function installNightLamps(scene,city,portals){
   flank(v.name+'院门',v.entry.x,v.entry.z,v.yaw,5.4);
  }
  // Pavements along the market and the connecting commercial street, away from intersections.
- for(const z of [72,88,103,127,173,188,209,227])flank('市街路肩',0,z,0,7.72);
- // The southern quarter has its own world-space streets and imported height field.
+ for(const z of [72,88,103,125,172,188,208,227])flank('市街路肩',0,z,0,8.1,[0,-1.2,1.2,-2.4,2.4]);
+ // Keep both sides lit at real road edges. If a pair does not fit a frontage, slide it
+ // along the street or omit that stop; never move either post onto the carriageway.
  const southLamps=new Set();
  if(city.courtyard){
-  function roadside(name,x,z,sideX,sideZ){
-   const curb=city.groundAt(x,z);
-   for(const shift of [0,.8,-.8,1.6]){
-    const point=footing(x+sideX*shift,z+sideZ*shift);
-    if(!point||Math.abs(point.y-curb)>.22||point.y>1.4)continue;
-    group(name,[point]);southLamps.add(point);return;
+  for(const street of southStreets){
+   if(street.name==='新城门道')continue;
+   const northSouth=street.d>street.w;
+   const length=northSouth?street.d:street.w, width=northSouth?street.w:street.d;
+   const spacing=street.name==='新城东西大街'?21:24;
+   const stops=Math.max(1,Math.floor((length-14)/spacing));
+   for(let i=0;i<stops;i++){
+    const distance=(i-(stops-1)/2)*spacing;
+    for(const drift of [0,1.8,-1.8,3.6,-3.6,5.4,-5.4]){
+     const x=street.x+(northSouth?0:distance+drift),z=street.z+(northSouth?distance+drift:0);
+     const sides=[-1,1].map(side=>{
+      const stepX=northSouth?side:0,stepZ=northSouth?0:side;
+      const apron=street.name==='新城南北大街'?4.4:street.name==='新城东西大街'?3.4:1.65;
+      for(const shift of [0,.7,1.4,2.1,3.2,-.65]){
+       const offset=width*.5+apron+shift;
+       const point=footing(x+stepX*offset,z+stepZ*offset);
+       if(!point||point.y>1.25||Math.abs(point.y-city.groundAt(x,z))>.26)continue;
+       return point;
+      }
+      return null;
+     });
+     if(group(street.name,sides)){sides.forEach(p=>southLamps.add(p));break;}
+    }
    }
-  }
-  // Keep the middle of the crossroads clear for riders and escort carts.
-  for(const side of [-1,1])for(const end of [-1,1])
-   roadside('新城十字街街角',side*6.4,388+end*6.4,side,0);
-  function avenue(name,x,z,dx,dz,count,spacing,width){
-   for(let i=0;i<count;i++){
-    const side=i%2===0?1:-1;
-    roadside(name,x+dx*i*spacing+side*dz*width,z+dz*i*spacing-side*dx*width,side*dz,-side*dx);
-   }
-  }
-  avenue('新城北街',3.8,281,0,1,8,13,5.8);
-  avenue('新城南街',2,404,0,1,11,13,6);
-  for(const end of [-1,1]){
-   avenue('新城东西大街',end*18,388,end,0,10,13.5,5.8);
-   for(const lane of [312,472])avenue('新城横巷',end*21,lane,end,0,6,14.5,4.8);
   }
  }
  // Hang lanterns on the masonry returns, beyond the open door leaves.
@@ -151,7 +158,7 @@ export async function installNightLamps(scene,city,portals){
   for(let j=Math.floor((a.z-.24)/4);j<=Math.floor((a.z+.24)/4);j++){
    const k=cell(i,j);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(a);
   }
- city.blocked=(x,z,...args)=>Boolean(cells.get(cell(Math.floor(x/4),Math.floor(z/4)))?.some(a=>Math.abs(x-a.x)<.24&&Math.abs(z-a.z)<.24))||previous(x,z,...args);
+ city.blocked=(x,z,...args)=>Boolean(cells.get(cell(Math.floor(x/4),Math.floor(z/4)))?.some(a=>Math.hypot(x-a.x,z-a.z)<.185))||previous(x,z,...args);
  let tile='',near=[];
  return function illuminate(night,p,inside){
   paper.emissiveIntensity=.04+night*1.48;halo.opacity=night*.16;southHalo.opacity=night*.36;

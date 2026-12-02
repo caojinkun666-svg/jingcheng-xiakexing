@@ -41,7 +41,8 @@ export function setupActivities(clearMovement) {
     frame.id = 'activity-frame';
     frame.title = name;
     if(card.id==='enter-riddles'){
-      frame.srcdoc=lanternPage.replace('__LANTERN_BASE__',new URL('events/lantern/',document.baseURI).href);
+      frame.srcdoc=lanternPage.replace('__LANTERN_BASE__',new URL('events/lantern/',document.baseURI).href)
+        .replace('<header>','<link id="capital-event-panels" rel="stylesheet" href="../../capital-panels160.css?v=160"><header>');
     }else frame.src=card.dataset.entry;
     dialog.append(frame);
     frame.focus();

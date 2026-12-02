@@ -4,15 +4,48 @@ import {shapePlayerGait} from './player-gait.js?v=137';
 import {residentWalk} from './resident-walk.js?v=44';
 import {clone} from './vendor/SkeletonUtils.js';
 const sources=new Map(),up=new T.Vector3(0,1,0),tau=Math.PI*2;
-export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundAt=()=>.08,carry=false,frontYaw=null,authored=false,animations=null,walkStyle=null,gaits=null,walkSeed=0,onFootfall=()=>{},onStrike=()=>{},onContact=()=>false}={}){
+// Dimensions and shoe vertices belong to the source bind pose. Instances keep their own skeleton.
+const sourceBounds=new WeakMap(),sourceSoles=new WeakMap(),identityMatrix=new T.Matrix4();
+function shoeSamples(meshes,left,right,height){
+ const bySide={L:[],R:[]},point=new T.Vector3();
+ for(const [meshIndex,mesh] of meshes.entries()){
+  for(let i=0;i<mesh.geometry.attributes.position.count;i+=19){
+   mesh.getVertexPosition(i,point);mesh.localToWorld(point);
+   const side=point.distanceToSquared(left)<point.distanceToSquared(right)?'L':'R';
+   bySide[side].push({meshIndex,i,y:point.y/height});
+  }
+ }
+ for(const side of ['L','R']){
+  bySide[side].sort((a,b)=>a.y-b.y);
+  bySide[side]=bySide[side].slice(0,240);
+ }
+ return bySide;
+}
+
+export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundAt=()=>.08,carry=false,frontYaw=null,authored=false,stairFooting=false,animations=null,walkStyle=null,gaits=null,walkSeed=0,onFootfall=()=>{},onStrike=()=>{},onContact=()=>false}={}){
  if(!sources.has(url))sources.set(url,new GLTFLoader().loadAsync(url).catch(error=>{sources.delete(url);throw error;}));const data=await sources.get(url),root=new T.Group(),visual=new T.Group(),model=clone(data.scene);root.add(visual);visual.add(model);scene.add(root);model.updateMatrixWorld(true);
- const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),c=bounds.getCenter(new T.Vector3()),scale=height/size.y;model.scale.multiplyScalar(scale);model.position.set(-c.x*scale,-bounds.min.y*scale,-c.z*scale);root.updateMatrixWorld(true);
+ let bounds=sourceBounds.get(data);
+ if(!bounds){bounds=new T.Box3().setFromObject(model);sourceBounds.set(data,bounds);}
+ const size=bounds.getSize(new T.Vector3()),c=bounds.getCenter(new T.Vector3()),scale=height/size.y;model.scale.multiplyScalar(scale);model.position.set(-c.x*scale,-bounds.min.y*scale,-c.z*scale);root.updateMatrixWorld(true);
  const bones={},meshes=[];model.traverse(o=>{if(o.isBone)bones[o.name]={bone:o,rest:o.quaternion.clone()};if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)meshes.push(o);for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.transmission)m.transmission=0;m.roughness=Math.max(.65,m.roughness||0);}}});
  const pos=n=>bones[n].bone.getWorldPosition(new T.Vector3()),rigged=Boolean(bones.L_Thigh&&bones.R_Thigh&&bones.L_Foot&&bones.R_Foot);let forward=new T.Vector3(1,0,0);
  if(rigged){forward=pos('L_ToeBase').sub(pos('L_Foot')).add(pos('R_ToeBase').sub(pos('R_Foot')));forward.y=0;forward.normalize();}const modelYaw=frontYaw??Math.atan2(forward.x,forward.z);visual.rotation.y=-modelYaw;root.updateMatrixWorld(true);
  const legs={},soles=[];if(rigged){for(const side of ['L','R']){const hip=pos(side+'_Thigh'),knee=pos(side+'_Calf'),ankle=pos(side+'_Foot');legs[side]={hip:bones[side+'_Thigh'].bone,knee:bones[side+'_Calf'].bone,foot:bones[side+'_Foot'].bone,l1:hip.distanceTo(knee),l2:knee.distanceTo(ankle),restHip:root.worldToLocal(hip.clone()),restAnkle:root.worldToLocal(ankle.clone()),footQ:bones[side+'_Foot'].bone.getWorldQuaternion(new T.Quaternion()),soleOffset:.08};}
-  const samples={L:[],R:[]};for(const m of meshes){for(let i=0;i<m.geometry.attributes.position.count;i+=19){const p=m.getVertexPosition(i,new T.Vector3());m.localToWorld(p);if(p.y<.09){const side=p.distanceTo(pos('L_Foot'))<p.distanceTo(pos('R_Foot'))?'L':'R';samples[side].push({m,i,y:p.y,side});}}}
-  for(const side of ['L','R']){samples[side].sort((a,b)=>a.y-b.y);const candidates=samples[side].slice(0,240);const chosen=[];for(let i=0;i<Math.min(20,candidates.length);i++)chosen.push(candidates[Math.floor(i*candidates.length/Math.min(20,candidates.length))]);soles.push(...chosen);const low=chosen.length?chosen[0].y:0;legs[side].soleOffset=Math.max(.025,legs[side].restAnkle.y-low);}
+  const sharedPose=scene.matrixWorld.equals(identityMatrix);
+  let samples=sharedPose?sourceSoles.get(data):null;
+  if(!samples){
+   samples=shoeSamples(meshes,pos('L_Foot'),pos('R_Foot'),height);
+   if(sharedPose)sourceSoles.set(data,samples);
+  }
+  for(const side of ['L','R']){
+   const candidates=samples[side].filter(p=>p.y*height<.09),count=Math.min(20,candidates.length);
+   for(let k=0;k<count;k++){
+    const {meshIndex,i,y}=candidates[Math.floor(k*candidates.length/count)];
+    soles.push({m:meshes[meshIndex],i,y:y*height,side});
+   }
+   const low=count?candidates[0].y*height:0;
+   legs[side].soleOffset=Math.max(.025,legs[side].restAnkle.y-low);
+  }
  }
  let phase=0,blend=0,minClearance=0,correction=0,lastSpeed=0,airHeight=0;const tmpQ=new T.Quaternion();
  function setWorldQ(b,q){const parentQ=b.parent.getWorldQuaternion(new T.Quaternion()).invert();b.quaternion.copy(parentQ.multiply(q));b.updateWorldMatrix(false,true);}
@@ -140,9 +173,15 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
   const vertex=new T.Vector3(),strideDirection=new T.Vector3(0,0,-1),previousXZ=new T.Vector3();
   let bodyFloor=null;
   const legPose=[];
+  // The guardsman's long rigid boots can reach a riser before the ankle does.
+  const boots={};
+  if(stairFooting)for(const side of ['L','R']){
+   boots[side]={heel:new T.Vector3(),toe:new T.Vector3(),low:new T.Vector3(),previous:new T.Vector3(),lift:0,tracked:false};
+  }
   function resetSupport(){
    for(const [b,q] of legPose)b.quaternion.copy(q);legPose.length=0;
    bodyFloor=null;previousXZ.copy(root.position);
+   for(const boot of Object.values(boots)){boot.tracked=false;boot.lift=0;}
   }
   function supportAlongPath(dt,speed,base){
    const dx=root.position.x-previousXZ.x,dz=root.position.z-previousXZ.z;
@@ -166,13 +205,42 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    const hip=leg.hip.getWorldPosition(new T.Vector3()),knee=leg.knee.getWorldPosition(new T.Vector3()),foot=leg.foot.getWorldPosition(new T.Vector3());
    const footQ=leg.foot.getWorldQuaternion(new T.Quaternion()),dir=foot.clone().sub(hip);dir.y+=lift;
    const distance=T.MathUtils.clamp(dir.length(),Math.abs(leg.l1-leg.l2)+.002,leg.l1+leg.l2-.002);dir.normalize();
-   const pole=knee.clone().sub(hip);pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<.000001)return;pole.normalize();
+   const pole=knee.clone().sub(hip);
+   if(stairFooting){
+    const original=foot.clone().sub(hip).normalize();
+    pole.addScaledVector(original,-pole.dot(original));
+    const forward=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
+    forward.addScaledVector(dir,-forward.dot(dir)).normalize();
+    if(pole.dot(forward)<.018)pole.addScaledVector(forward,.018-pole.dot(forward));
+   }
+   pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<.000001)return;pole.normalize();
    const along=(leg.l1**2-leg.l2**2+distance**2)/(2*distance);
    const joint=hip.clone().addScaledVector(dir,along).addScaledVector(pole,Math.sqrt(Math.max(0,leg.l1**2-along**2)));
    for(const b of [leg.hip,leg.knee,leg.foot])legPose.push([b,b.quaternion.clone()]);
    rotateSegment(leg.hip,knee.sub(hip),joint.clone().sub(hip));
    rotateSegment(leg.knee,leg.foot.getWorldPosition(new T.Vector3()).sub(joint),hip.addScaledVector(dir,distance).sub(joint));
    setWorldQ(leg.foot,footQ);
+  }
+  function followTread(boot,dt,base,support){
+   const {heel,toe,low,previous}=boot;
+   const dx=boot.tracked?(toe.x-previous.x)/Math.max(dt,.001):0;
+   const dz=boot.tracked?(toe.z-previous.z)/Math.max(dt,.001):0;
+   previous.copy(toe);boot.tracked=true;
+   const ahead=Math.min(.09,.27/Math.max(.001,Math.hypot(dx,dz)));
+   function sample(p,t=0){
+    const h=groundAt(p.x+dx*t,p.z+dz*t);
+    return (Math.abs(h-base)<.46?h:base)-support-Math.max(0,p.y-low.y);
+   }
+   const contact=Math.max(sample(heel),sample(toe),sample(low));
+   let lift=contact;
+   // Ease the foot up before its leading edge crosses the next tread.
+   for(const t of [.33,.67,1]){
+    const leading=Math.max(sample(toe,t*ahead),sample(heel,t*ahead));
+    lift=Math.max(lift,T.MathUtils.lerp(contact,leading,1-t*.74));
+   }
+   lift=T.MathUtils.clamp(lift,-.25,.38);
+   boot.lift=T.MathUtils.damp(boot.lift,lift,lift>boot.lift?38:20,dt);
+   return boot.lift;
   }
   function animate(dt,speed,time,jump=0){
    if(seatedPose){
@@ -209,8 +277,18 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    visual.position.y=support-base;root.updateMatrixWorld(true);
    const ankleFloor={L:[],R:[]},soleMin={L:Infinity,R:Infinity};
    // Measure the clip against a level floor first. A toe crossing a step must only lift its own leg.
+   if(stairFooting){
+    for(const boot of Object.values(boots)){boot.front=-Infinity;boot.rear=Infinity;}
+   }
+   const forward=stairFooting?new T.Vector3(0,0,1).applyQuaternion(root.quaternion):null;
    for(const {m,i,side} of soles){
     m.localToWorld(m.getVertexPosition(i,vertex));
+    if(stairFooting){
+     const boot=boots[side],along=vertex.dot(forward);
+     if(along>boot.front){boot.toe.copy(vertex);boot.front=along;}
+     if(along<boot.rear){boot.heel.copy(vertex);boot.rear=along;}
+     if(vertex.y<soleMin[side])boot.low.copy(vertex);
+    }
     soleMin[side]=Math.min(soleMin[side],vertex.y);
    }
    correction=Math.max(0,support+jump+.006-Math.min(soleMin.L,soleMin.R));
@@ -219,6 +297,13 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    minClearance=Infinity;
    for(const side of ['L','R']){
     const leg=legs[side];if(!leg)continue;
+    if(stairFooting&&Number.isFinite(soleMin[side])){
+     const boot=boots[side];
+     if(jump>.015){boot.lift=0;boot.tracked=false;}
+     else fitFoot(leg,followTread(boot,dt,base,support));
+     minClearance=Math.min(minClearance,soleMin[side]+correction+boot.lift-support);
+     continue;
+    }
     for(const bone of [leg.foot,bones[side+'_ToeBase'].bone]){
      const p=bone.getWorldPosition(vertex),floor=groundAt(p.x,p.z);
      if(Math.abs(floor-base)<.46)ankleFloor[side].push(floor);

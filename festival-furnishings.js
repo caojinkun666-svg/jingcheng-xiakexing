@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-// Anchors follow the five dining pavilions in the donor drawing. Each has two rows.
+// Anchors follow the five dining pavilions in the donor drawing. Use the inset row, leaving the street-side gallery open.
 const diningBays=[
  {xs:[252.5,361.5],rows:[[189.5,190.75],[163.75,165]],count:2},
  {xs:[604.5,713.5],rows:[[173.75,172.5],[148.25,147]],count:2},
@@ -26,7 +26,7 @@ export function furnishFestival({city,origin,hardware,box,wood,blocks}){
  }
  for(const {xs,rows,count} of diningBays){
   const left=(xs[0]-720)*.063,right=(xs[1]-720)*.063;
-  for(const [first,last] of rows)for(let i=0;i<count;i++){
+  for(const [first,last] of rows.slice(1))for(let i=0;i<count;i++){
    const t=(i+.5)/count,x=T.MathUtils.lerp(left-.44,right+.44,t);
    const z=(257-T.MathUtils.lerp(first,last,t))*.063;
    const floor=ground(x+origin.x,z+origin.z);

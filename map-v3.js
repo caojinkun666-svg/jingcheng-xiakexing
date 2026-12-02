@@ -1,5 +1,5 @@
 import {outdoorLanding} from './street-navigation.js?v=155';
-const world=(key,name,x,z,w,h)=>({key,name,x,z,w,h,url:'assets/'+(['old','overview'].includes(key)?'atlas141-':'atlas49-')+key+'.jpg'});
+const world=(key,name,x,z,w,h)=>({key,name,x,z,w,h,url:'assets/'+(['old','overview'].includes(key)?'atlas161-':'atlas49-')+key+'.jpg'});
 const interior=(key,name,x0,z0,cols,rows,cell,door,outside)=>({
  key,name,x:x0+(cols-1)*cell/2,z:z0+(rows-1)*cell/2,w:cols*cell,h:rows*cell,
  url:'assets/atlas49-'+key+'.jpg',cols,rows,door,outside
@@ -175,11 +175,12 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   if(large){
    if(p.door){label(...p.door,'出口');if(p.key==='shrine')label(16,0,'主佛');}
    else if(p===overview){
-    for(const v of city.venues.filter(v=>v.name==='灯会'||v.name==='酒楼'))label(v.entry.x,v.entry.z,v.name==='酒楼'?'八角酒楼':v.name);
-    for(const [a,b,t] of [[0,-200,'青羊宫'],[0,-100,'皇城'],[-150,-98,'湖心日晷'],[46,88,'旧城市集'],[0,201,'会街商道'],[-126,213,'军营'],[114,195,'别院'],[5,397,'南郊新城'],[4,524,'南郊主殿']])label(a,b,t);
+    for(const v of city.venues.filter(v=>['青羊宫','酒楼','灯会'].includes(v.name)))label(v.entry.x,v.entry.z,v.name==='酒楼'?'八角酒楼':v.name);
+    for(const [a,b,t] of [[0,-100,'皇城'],[-150,-98,'湖心日晷'],[46,88,'旧城市集'],[0,201,'会街商道'],[-126,213,'军营'],[114,195,'别院'],[5,397,'南郊新城'],[4,524,'南郊主殿']])label(a,b,t);
    }else{
+    for(const v of city.venues.filter(v=>v.name==='青羊宫'||v.name==='酒楼'))if(within(p,v.x,v.z))label(v.x,v.z,v.name==='酒楼'?'八角酒楼':v.name);
     for(const q of portals.filter(v=>v.mapBase==='bedroom'||v.name==='皇家待客厅'))if(within(p,...q.back))label(...q.back,q.name);
-    for(const v of city.venues)if(within(p,v.entry.x,v.entry.z))label(v.entry.x,v.entry.z,v.name);
+    for(const v of city.venues)if(!['青羊宫','酒楼'].includes(v.name)&&within(p,v.entry.x,v.entry.z))label(v.entry.x,v.entry.z,v.name);
     for(const g of city.mapGates)if(g.name!=='新城门'&&within(p,g.x,g.z))label(g.x,g.z,g.name);
    }
   }

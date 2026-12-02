@@ -50,7 +50,7 @@ export async function addCompounds(scene,city){
  city.groundAt=(x,z,from)=>{const q=sample(x,z);return q&&floor[q.i]>=0?q.p.y+floor[q.i]/100:ground(x,z,from);};
  city.blocked=(x,z,jump=0)=>{const q=sample(x,z);return (q&&(floor[q.i]<0||headroom(q)<jump))||blocked(x,z,jump);};
  city.canStep=(x,z,nx,nz,h)=>step?.(x,z,nx,nz,h)!==false&&(!(sample(x,z)||sample(nx,nz))||Math.abs(city.groundAt(nx,nz,h)-h)<.43);
- if(city.courtyard)city.courtyard.headroom=(x,z)=>{const q=sample(x,z);return Math.min(head?.(x,z)??Infinity,q?headroom(q):Infinity);};
+ if(city.courtyard)city.courtyard.headroom=(x,z,lift=0)=>{const q=sample(x,z);return Math.min(head?.(x,z,lift)??Infinity,q?headroom(q):Infinity);};
  city.buildingCount+=2;
  const p=plots[1];city.campPosts=[];
  for(const flank of [-1,1])for(let row=0;row<5;row++)for(let file=0;file<5;file++){

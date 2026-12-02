@@ -23,8 +23,8 @@ class Frontier{
  }
 }
 function trace(node){const points=[];for(let n=node;n;n=n.parent)points.push(n);return points.reverse();}
-function reached(a,goal){
- return distance(a,goal)<goal.radius&&Math.abs(a.y-goal.y)<.85;
+function reached(a,goal,walk){
+ return distance(a,goal)<goal.radius&&Math.abs(a.y-goal.y)<.85&&!!walkSegment(walk,a,goal.x,goal.z);
 }
 function* findPath(walk,start,goal,indoor,fine){
  const size=indoor?(fine?.26:.46):(fine?.82:1.65),sample=indoor?.17:.36;
@@ -34,11 +34,11 @@ function* findPath(walk,start,goal,indoor,fine){
  while(frontier.nodes.length&&budget-->0){
   const n=frontier.pop();if(n.key&&seen.get(n.key)!==n){yield null;continue;}
   const d=distance(n,goal);
-  if(reached(n,goal))return trace(n);
+  if(reached(n,goal,walk))return trace(n);
   if(d<size*1.7+goal.radius&&d>.001){
    const fraction=goal.door?1:Math.max(.12,1-goal.radius*.72/d);
    const end=traverse(walk,n,n.x+(goal.x-n.x)*fraction,n.z+(goal.z-n.z)*fraction,sample);
-   if(end&&reached(end,goal))return [...trace(n),end];
+   if(end&&reached(end,goal,walk))return [...trace(n),end];
   }
   yield null;
   for(const [dx,dz] of directions){
@@ -70,13 +70,13 @@ function triggerPoint(walk,anchor,test){
  }
  return null;
 }
-function projection(p,points){
+function projection(p,points,walk){
  let best=null;
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
   const t=T.MathUtils.clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
   const q=pos(a.x+dx*t,a.y+(b.y-a.y)*t,a.z+dz*t),error=distance(p,q)+Math.abs(p.y-q.y)*1.6;
-  if(!best||error<best.error)best={i,q,error};
+  if(error<=2.4&&(!best||error<best.error)&&walkSegment(walk,p,q.x,q.z))best={i,q,error};
  }
  return best;
 }
@@ -113,18 +113,22 @@ export function createQuestGuide(preferences){
   }else if(room||address){
    if(!doorGoal){
     const portal=!room&&ctx.portals.find(p=>p.name===address.room);
-    const anchor=room?ctx.exit:portal?.back,test=room?room.atExit:portal?.near;
-    if(anchor&&test)doorGoal=triggerPoint(walk,anchor,test);
+    const anchor=room?ctx.exit:portal?.back;
+    if(room&&anchor)doorGoal=triggerPoint(walk,anchor,room.atExit);
+    if(portal&&anchor){
+     const [x,z]=anchor;doorGoal=triggerPoint(walk,anchor,p=>Math.hypot(p.x-x,p.z-z)<1.4);
+     if(doorGoal)doorGoal.radius=1.15;
+    }
    }
    target=doorGoal;
   }
   group.visible=false;if(!target)return;
   const p=pos(player.x,floor,player.z);
-  if(reached(p,target)){route=[];search=null;origin=null;return;}
-  let closest=projection(p,route);
-  const drift=(!search&&closest&&closest.error>(room?.85:1.75))||
+  if(reached(p,target,walk)){route=[];search=null;origin=null;return;}
+  let closest=projection(p,route,walk);
+  const drift=(!search&&route.length>1&&(!closest||closest.error>(room?.85:1.75)))||
    (search&&origin&&distance(origin,p)>3.5&&(!closest||closest.error>2));
-  const missedTarget=!search&&route.length>1&&distance(p,route.at(-1))<.48&&!reached(route.at(-1),target);
+  const missedTarget=!search&&route.length>1&&distance(p,route.at(-1))<.48&&!reached(route.at(-1),target,walk);
   if(!origin||!goal||distance(goal,target)>(room?.65:1.4)||drift||missedTarget||(!search&&!route.length&&time>=retryAt)){
    goal={...target};origin=p;route=[];closest=null;fine=false;
    search=routeTo(walk,p,goal,!!room);
@@ -140,7 +144,7 @@ export function createQuestGuide(preferences){
     }
    }while(performance.now()<until);
   }
-  closest??=projection(p,route);
+  closest??=projection(p,route,walk);
   if(!closest||closest.error>(room?1.15:2.3)||route.length<2)return;
   if(!marks.length)prepare();
   for(const m of marks)m.visible=false;

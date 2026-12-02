@@ -106,9 +106,9 @@ export async function installNightMarket(scene,city){
  const selected=new Map();
  function tip(post){
   if(selected.has(post))return selected.get(post);
-  const top=post.clone().add(v(.30,5.75,0));
-  poles.push(rod(post.clone().add(v(.30,2.06,0)),top,.047));
-  for(const h of [2.1,2.22])brass.push(rod(post.clone().add(v(0,h,0)),post.clone().add(v(.32,h,0)),.034));
+  const offset=Math.sign(post.x)*.30,top=post.clone().add(v(offset,5.75,0));
+  poles.push(rod(post.clone().add(v(offset,2.06,0)),top,.047));
+  for(const h of [2.1,2.22])brass.push(rod(post.clone().add(v(0,h,0)),post.clone().add(v(offset,h,0)),.034));
   selected.set(post,top);return top;
  }
  const spans=[];
@@ -121,23 +121,28 @@ export async function installNightMarket(scene,city){
   tassels.push(shape(point.clone().add(v(0,-sy-.12*size,0)),.026*size,.22*size,.026*size));
   glints.push(point.x,point.y,point.z);
  }
- for(const a of posts){
-  if(a.x>-.7||a.x< -14||a.z<48||a.z>510||a.z>145&&a.z<165||a.z>233&&a.z<285)continue;
-  const candidates=posts.filter(b=>b.x>.7&&b.x<15&&Math.abs(b.z-a.z)<9).sort((u,w)=>u.distanceToSquared(a)-w.distanceToSquared(a));
-  const b=candidates.find(b=>!selected.has(b)&&b.distanceTo(a)>7&&b.distanceTo(a)<25);
-  if(!b||spans.some(s=>Math.abs(s-a.z)<10))continue;
-  let clear=true;
-  for(let i=1;i<12;i++){const p=a.clone().lerp(b,i/12);if(city.weather.covered(p.x,p.z)||city.groundAt(p.x,p.z)>a.y+1){clear=false;break;}}
-  if(!clear)continue;
-  const start=tip(a),end=tip(b),length=start.distanceTo(end),n=Math.max(3,Math.floor(length/2.45));
-  const curve=t=>{const p=start.clone().lerp(end,t);p.y-=.62*4*t*(1-t);return p;};
-  for(let i=1;i<=14;i++)ropes.push(rod(curve((i-1)/14),curve(i/14),.018));
-  for(let i=0;i<n;i++){
-   const p=curve((i+.5)/n),drop=.16+.075*(i%2),center=p.clone().add(v(0,-drop-.38,0));
-   ropes.push(rod(p,center,.015));lantern(center,(i+spans.length)%3===1,.89+.12*(i%2));
-   if(i===Math.floor(n/2))lightsAt.push({p:center,power:74,color:0xffb27a});
+ // Strings follow each frontage. Gates and junctions keep clear sky over the riding lane.
+ for(const side of [-1,1]){
+  const edge=posts.filter(p=>Math.sign(p.x)===side).sort((a,b)=>a.z-b.z);
+  for(let j=1;j<edge.length;j++){
+   const a=edge[j-1],b=edge[j];
+   if(b.z-a.z>26||b.z-a.z<7)continue;
+   const steps=Math.ceil(a.distanceTo(b));let clear=true;
+   for(let i=0;i<=steps;i++){
+    const p=a.clone().lerp(b,i/steps);
+    if(city.streetOverlaps(p.x,p.z,.65,.65)||city.weather.covered(p.x,p.z)||city.groundAt(p.x,p.z)>a.y+1){clear=false;break;}
+   }
+   if(!clear)continue;
+   const start=tip(a),end=tip(b),length=start.distanceTo(end),n=Math.max(3,Math.floor(length/2.45));
+   const curve=t=>{const p=start.clone().lerp(end,t);p.y-=.62*4*t*(1-t);return p;};
+   for(let i=1;i<=14;i++)ropes.push(rod(curve((i-1)/14),curve(i/14),.018));
+   for(let i=0;i<n;i++){
+    const p=curve((i+.5)/n),drop=.16+.075*(i%2),center=p.clone().add(v(0,-drop-.38,0));
+    ropes.push(rod(p,center,.015));lantern(center,(i+spans.length)%3===1,.89+.12*(i%2));
+    if(i===Math.floor(n/2))lightsAt.push({p:center,power:74,color:0xffb27a});
+   }
+   spans.push(a.z);
   }
-  spans.push(a.z);
  }
  const cylinder=new T.CylinderGeometry(1,1,1,8),orb=new T.LatheGeometry([[.38,-1],[.76,-.82],[.96,-.46],[1,.03],[.96,.47],[.75,.83],[.38,1]].map(([x,y])=>new T.Vector2(x,y)),20);
  function buildLanterns(parent){

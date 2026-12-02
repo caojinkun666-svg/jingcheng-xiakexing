@@ -36,8 +36,7 @@ function makeRoom(data,world,wood,name){
   atExit:p=>p.x< -7.46&&Math.abs(p.z)<.72};
 }
 export function bedchambers(city,world){
- return city.bedroomFacades.slice().sort((a,b)=>a.x-b.x).map(({x,z},i)=>{
-  const name=['西一寝宫','西二寝宫','东一寝宫','东二寝宫'][i];
+ return city.bedroomFacades.map(({x,z,name})=>{
   const base=city.groundAt(x,z+.63);
   const door=timberDoor(city.M.wood);door.position.set(x,base,z+.13);world.add(door);
   const leaves=[];

@@ -1,3 +1,4 @@
+import {estateAt} from './landmark-layout.js';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -26,10 +27,8 @@ export function timberDoor(wood){
 }
 let roomTemplate;
 export function estatePortal(city,world,entrance=null){
- const venue=city.venues.find(v=>v.name==='宅院');
- // Central bay of the north hall measured against the two front posts of the estate.
- const x=venue.x-.28,z=venue.z-17.62,door=timberDoor(city.M.wood);
- if(!entrance){door.scale.setScalar(1.19);door.position.set(x,3.04,z+.055);door.name='宅院正房门';world.add(door);}
+ // The beam and return point share the walkable landing in front of the main house.
+ const door=estateAt(-.14,-8.81),landing=estateAt(-.14,-7.05);
  let resource;
  async function grid(url){
   const r=await fetch(url);if(!r.ok)throw Error('宅院碰撞数据载入失败');return r.arrayBuffer();
@@ -75,9 +74,9 @@ export function estatePortal(city,world,entrance=null){
   return {scene,groundAt:height,blocked,canStep:(x,z,nx,nz,h)=>Math.abs(height(nx,nz)-h)<.31,
    safeCamera,headroom,atExit:p=>p.x< -2.16&&Math.abs(p.z-4)<.85};
  }
- return {name:'宅院内厅',district:'宅院',arrival:[-1.25,4.4],yaw:.14,back:[x,z+4.3],
+ return {name:'宅院内厅',district:'宅院',arrival:[-1.25,4.4],yaw:.14,back:[landing.x,landing.z],returnYaw:-Math.PI/2,
   description:'沿花窗与隔扇可游览各间，走近来时的双扇木门可返回院中。',
-  near:p=>Math.abs(p.x-x)<1.1 && p.z>=z-.02 && p.z<z+1.55 && Math.abs(p.y-city.groundAt(p.x,p.z))<.65,
+  near:p=>Math.abs(p.z-door.z)<.98 && p.x<=door.x && p.x>door.x-2.15 && Math.abs(p.y-city.groundAt(p.x,p.z))<.65,
   ...(entrance?{...entrance,mapBase:"estate"}:{}),
   load:()=>resource??=(load().catch(e=>{resource=null;throw e;}))};
 }

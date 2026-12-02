@@ -1,0 +1,25 @@
+#quest-tracker {
+ position:fixed;z-index:5;right:var(--hud-edge-x,14px);top:calc(max(12px,2.5vh) + 45px);
+ width:clamp(196px,19vw,272px);pointer-events:none;
+}
+#quest-tracker #quest {
+ display:block;position:relative;inset:auto;width:auto;box-sizing:border-box;transform:none;
+ margin:0;padding:12px 14px;color:#fff1d5;pointer-events:auto;
+ background:linear-gradient(120deg,#263c32f5,#142b25f7);border:1px solid #a68b58;
+}
+#quest-tracker .eyebrow {display:flex;justify-content:space-between;align-items:center;color:#d3ba87}
+#quest-tracker h2 {margin:5px 0 3px;font-size:clamp(16px,1.35vw,21px);line-height:1.25}
+#quest-tracker #quest-text {font-size:clamp(12px,.95vw,14px);line-height:1.55;margin:4px 0 8px}
+#quest-tracker :is(#open-journal,#quest-map) {float:none;font-size:12px;padding:5px 8px;line-height:1.25;min-height:28px}
+#quest-tracker kbd {font:inherit;font-size:10px;padding-inline-start:2px}
+#quest-tracker #inventory:empty {display:none}
+body.at-title #quest-tracker,body.in-prologue #quest-tracker,body:has(dialog[open]) #quest-tracker {visibility:hidden}
+#reward-slip[popover] {inset:18% auto auto 50%;margin:0;box-sizing:border-box;width:max-content;max-width:min(90vw,490px);transform:translateX(-50%);line-height:1.5;text-wrap:pretty}
+#reward-slip[popover]::backdrop {background:transparent;pointer-events:none}
+#reward-slip[popover]:popover-open {animation:reward-enter .22s ease-out}
+@keyframes reward-enter {from {opacity:0;translate:0 6px}to {opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){#reward-slip[popover]:popover-open{animation:none}}
+@media(max-width:680px){#quest-tracker{width:clamp(146px,29vw,188px)}#quest-tracker #quest{padding:8px 10px}#quest-tracker :is(#open-journal,#quest-map){padding:4px 5px}}
+@media(max-width:540px) and (orientation:portrait){#quest-tracker{top:calc(env(safe-area-inset-top,0px) + 151px)}}
+@media(max-height:510px){#quest-tracker{top:43px;width:186px}#quest-tracker #quest{padding:6px 9px}#quest-tracker #quest-text{margin:3px 0 4px}}
+

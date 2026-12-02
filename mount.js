@@ -183,13 +183,13 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   const room=city.courtyard?.headroom;if(!room)return Infinity;
   const c=Math.cos(yaw),s=Math.sin(yaw);let height=Infinity;
   for(const [l,f] of [[0,0],[.29,.70],[-.29,.70],[.29,-.68],[-.29,-.68]]){
-   height=Math.min(height,room(x+l*c+f*s,z-l*s+f*c)-1.05);
+   height=Math.min(height,room(x+l*c+f*s,z-l*s+f*c,Math.max(.26,root.position.y-floor))-1.05);
   }
   return Math.max(0,height);
  }
  function jump(){
   if(mode!=='ridden'||airborne||headClearance(root.position.x,root.position.z,root.rotation.y)<.22)return false;
-  jumpSpeed=4.95;airborne=true;onHoof(true,-1);return true;
+  jumpSpeed=6.05;airborne=true;onHoof(true,-1);return true;
  }
  function resetJump(){airborne=false;jumpSpeed=0;root.rotation.x=0;root.position.y=floor;}
  // Sample the grazing pose to put the feed under the actual animated muzzle.
@@ -249,21 +249,23 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   from.copy(foot);stand.copy(p);entryYaw=riderHeading();mode='approach';clock=0;
   return '';
  }
- function fits(x,z,yaw,h,placing=false){
+ function bodyContact(x,z,yaw,h,placing,push){
   const sin=Math.sin(yaw),cos=Math.cos(yaw);
-  {
-   for(const along of [-.65,0,.65]){
-    const px=x+along*sin,pz=z+along*cos;
-    const ax=root.position.x+along*Math.sin(root.rotation.y),az=root.position.z+along*Math.cos(root.rotation.y);
-    if(blocksResident(placing?px:ax,placing?pz:az,px,pz,airborne?root.position.y:h,.44,2.6))return false;
-   }
+  for(const along of [-.65,0,.65]){
+   const px=x+along*sin,pz=z+along*cos;
+   const ax=placing?px:root.position.x+along*Math.sin(root.rotation.y),az=placing?pz:root.position.z+along*Math.cos(root.rotation.y);
+   if(blocksResident(ax,az,px,pz,h,.41,2.6,push))return true;
   }
-  for(const [l,f] of [[0,0],[.29,.70],[-.29,.70],[.29,-.68],[-.29,-.68]]){
+  return false;
+ }
+ function fits(x,z,yaw,h,placing=false,lift=0){
+  const sin=Math.sin(yaw),cos=Math.cos(yaw),clearance=Math.max(placing?0:.26,lift);
+  for(const [l,f] of [[0,0],[.24,.62],[-.24,.62],[.24,-.61],[-.24,-.61]]){
    const px=x+l*cos+f*sin,pz=z-l*sin+f*cos;
-   if(occupied(px,pz,h)||city.blocked(px,pz)||Math.abs(city.groundAt(px,pz,h)-h)>.43||
-      (city.courtyard?.headroom(px,pz)??Infinity)<1.05+(airborne?Math.max(0,root.position.y-h):0))return false;
+   if(occupied(px,pz,h)||city.blocked(px,pz,clearance)||Math.abs(city.groundAt(px,pz,h)-h)>(placing?.43:.53)||
+     (city.courtyard?.headroom(px,pz,clearance)??Infinity)<1.05+lift)return false;
   }
-  return true;
+  return !placing||!bodyContact(x,z,yaw,h,true,false);
  }
  function callBeside(byResident){
   const foot=hero.root.position,facing=riderHeading();
@@ -290,19 +292,34 @@ function makeHorse(scene,outdoors,hero,data,spawn,index,feedPatches,onHoof,other
   if(Math.abs(speed)<.035)speed=0;
   if(reversing&&x){
    const angle=root.rotation.y+x*1.25*dt;
-   if(fits(root.position.x,root.position.z,angle,floor))root.rotation.y=angle;
+   if(fits(root.position.x,root.position.z,angle,floor,false,Math.max(0,root.position.y-floor)))root.rotation.y=angle;
   }else if(moving&&!reversing){
    const target=Math.atan2(x,z)+yaw,turn=clamp(deltaAngle(root.rotation.y,target),-3*dt,3*dt);
    const angle=root.rotation.y+turn;
-   if(fits(root.position.x,root.position.z,angle,floor))root.rotation.y=angle;
+   if(fits(root.position.x,root.position.z,angle,floor,false,Math.max(0,root.position.y-floor)))root.rotation.y=angle;
    if(Math.abs(deltaAngle(root.rotation.y,target))>1)speed=Math.min(speed,1.4);
   }
   const n=Math.max(1,Math.ceil(Math.abs(speed)*dt/.11)),step=speed*dt/n;
   for(let i=0;i<n&&step!==0;i++){
    direction.set(0,0,step).applyAxisAngle(up,root.rotation.y);
-   const {x,z}=root.position,nx=x+direction.x,nz=z+direction.z;
-   if(!fits(nx,nz,root.rotation.y,floor)||city.canStep?.(x,z,nx,nz,floor)===false){speed=0;break;}
-   root.position.x=nx;root.position.z=nz;floor=city.groundAt(nx,nz,floor);
+   const {x,z}=root.position,lift=Math.max(0,root.position.y-floor),yaw=root.rotation.y;
+   const attempt=(dx,dz)=>{
+    const nx=x+dx,nz=z+dz;
+    if(!fits(nx,nz,yaw,floor,false,lift))return false;
+    const ground=city.groundAt(nx,nz,floor),rise=ground-floor;
+    if(city.canStep?.(x,z,nx,nz,floor)===false&&!(rise>0&&rise<=.5&&city.courtyard?.lowTop?.(nx,nz)))return false;
+    if(bodyContact(nx,nz,yaw,root.position.y,false,true))return false;
+    if(!airborne&&rise>.17){airborne=true;jumpSpeed=2.75;root.position.y=Math.max(root.position.y,ground);}
+    root.position.x=nx;root.position.z=nz;floor=ground;return true;
+   };
+   if(attempt(direction.x,direction.z))continue;
+   let moved=false;
+   for(const sign of [1,-1]){
+    const dx=direction.x*.68-sign*direction.z*.70,dz=direction.z*.68+sign*direction.x*.70;
+    if(!fits(x+dx/Math.abs(step)*.48,z+dz/Math.abs(step)*.48,yaw,floor,false,lift))continue;
+    if(attempt(dx,dz)){moved=true;break;}
+   }
+   if(!moved){speed=0;break;}
   }
   if(airborne){
    const limit=floor+headClearance(root.position.x,root.position.z,root.rotation.y);

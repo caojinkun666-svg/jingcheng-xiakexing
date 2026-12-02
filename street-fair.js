@@ -172,14 +172,13 @@ export async function addFair(scene,space,npcs,parkedHorse){
   const w=scale*size.z/2,d=scale*size.x/2;
   const spot=findSpot(cx,cz,(x,z)=>{
    if(inPalacePrecinct(x,z,w,d))return false;
-   if(cz>153&&cz<251&&Math.abs(x)<7+w)return false;
-   if(Math.abs(cx)<16&&(cz>275||cz>80&&cz<150)&&Math.abs(x)<4.1+w)return false;
+   if(space.streetOverlaps(x,z,w+.55,d+.55))return false;
    if(Math.abs(x-linkStage.x)<16+w&&Math.abs(z-linkStage.z-3)<15+d)return false;
    if(boxes.some(b=>Math.abs(x-b.x)<b.w+w+.8&&Math.abs(z-b.z)<b.d+d+.8))return false;
    if(space.groundAt(x,z)>.65)return false;
    if(!flat(x,z,w+.35,d+.35)||peopleNear(x,z,Math.hypot(w,d)+.7))return false;
    return !npcs.some(n=>n.path&&distanceToSegment(x,z,...n.path)<Math.hypot(w,d)+.5);
-  },24,1);
+  },38,1);
   const [x,z]=spot,obj=model.clone(),y=space.groundAt(x,z);obj.scale.setScalar(scale);obj.position.set(x,y,z);obj.rotation.y=side*Math.PI/2;scene.add(obj);decor.push(obj);
   (space.marketCover??=[]).push({x,z,w,d,side,asset,stall:obj});
   const stools={'booth-a':[[-.48,-.42,.48]],'booth-b':[[.36,-.4,.56]],'booth-c':[[-1.19,-.08,.38],[-.86,-.5,.38],[-4.24,.68,.38],[-3.02,.68,.52]],'booth-d':[[-2.4,-1.81,.5],[-1.96,2.82,.5],[2.9,-2.43,.5],[1.24,-1.06,.4]]};

@@ -46,7 +46,7 @@ export function addEscortChapters(beat, choice, go) {
     [choice('请她把旧票原样收好，先回镖局交单', 'playReceipt', {escortFlag: 'play.held'}),
      choice('请她看着原票，我去值房留个副样', 'playCopy')]);
 
-  beat('playCopy', 0, 'open-space-10', '纸边也有记性', '找值日书吏郑槐，给戏箱底的旧运票留样。',
+  beat('playCopy', 0, 'open-space-10', '纸边也有记性', '到天坛南阶旁找值日书吏郑槐，给戏箱底的旧运票留样。',
     '郑槐用薄纸拓下半个印子，在边上画好虫蛀的月牙缺口：「这两样一块儿对，将来才认得是哪一张。原票让戏班留着，垫箱的纸也有用处。」',
     [choice('带回留样，请镖头保管', 'playReceipt', {escortFlag: 'play.rubbing', item: '月牙票边拓样', reward: 4})]);
 
@@ -65,7 +65,7 @@ export function addEscortChapters(beat, choice, go) {
     '柳娘绕匣口缝了两道线，又故意漏过一针。「红线人人有，漏哪一针，只有收匣的人知道。我托戏班捎口信给陈五，你只管押匣走。」',
     go('带封匣到南门核验', 'sealGate'));
 
-  beat('sealWitness', 2, 'open-space-10', '骑缝的半枚印', '带粮簿匣找郑槐，给原账和副单做骑缝。',
+  beat('sealWitness', 2, 'open-space-10', '骑缝的半枚印', '带粮簿匣到天坛南阶旁找郑槐，给原账和副单做骑缝。',
     '郑槐把两纸并在一起盖印，交给你有字的半边，另一半请驿卒先带给陈五：「到了合着看。有人想换一页，两边的墨纹就接不上。」',
     go('揣好副单，押匣到南门', 'sealGate'));
 
@@ -76,7 +76,7 @@ export function addEscortChapters(beat, choice, go) {
      choice('取出戏箱旧票的拓样，现场拼上缺口', 'sealReceipt',
        {requiresEscortFlag: 'play.rubbing', escortFlag: 'seal.match', skill: '智力', item: '合缝门票'})]);
 
-  beat('sealCounter', 2, 'open-space-10', '被夹住的半行字', '押匣到值房找郑槐，核副联上的货名。',
+  beat('sealCounter', 2, 'open-space-10', '被夹住的半行字', '押匣到天坛南阶旁找郑槐，核副联上的货名。',
     '郑槐拆开装订线，压在缝里的小字终于露出来，是「粟米」。他用小楷在副联写下全称：「少看这半个字，仓里就多出一辆根本没走过的车。」',
     [choice('把核过的字样带给收匣人', 'sealReceipt', {escortFlag: 'seal.checked', reward: 5})]);
 
@@ -108,7 +108,7 @@ export function addEscortChapters(beat, choice, go) {
     '婆婆接钱又放下：「救急的时候，我哪想过收工钱？要进我的名，我就拿这六文给明天的粥买块姜。受不受、怎么花，这回让我自己定。」她摘下围裙，叫邻居看锅，陪你一道去车场结清。',
     [choice('陪婆婆到车场，请她按自己的名字领', 'wagePay', {escortFlag: 'wage.ginger', skill: '声望'})]);
 
-  beat('wageTrust', 3, 'open-space-10', '空白处添一行', '押着剩下的脚钱找郑槐，给帮工补开名条。',
+  beat('wageTrust', 3, 'open-space-10', '空白处添一行', '押着剩下的脚钱到天坛南阶旁找郑槐，给帮工补开名条。',
     '郑槐看了看狭窄的账格：「车主一行，帮工就不能有一行？」他在陈五名下另添一栏，趟次照旧，把最后一袋写给沈婆婆，打发伙计送去名条。',
     [choice('带着余下的脚钱，到车场等婆婆', 'wagePay', {escortFlag: 'wage.roll', skill: '智力', reward: 4})]);
 

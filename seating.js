@@ -28,10 +28,7 @@ export function furnishRoom(room,wood){
  if(room.seats)return;
  room.seats=[];
  if(room.scene.name==='皇宫内殿')return;
- if(room.scene.name!=='南郊佛殿'){
-  room.seats.push({x:.01,z:-8.69,y:.56,angle:0},{x:-.01,z:8.58,y:.56,angle:Math.PI},{x:-1.42,z:-7.60,y:.44,angle:Math.PI/2});
-  return;
- }
+ if(room.scene.name!=='南郊佛殿')return;
  const anchors=[[-5,-6],[-5,6],[17,-11],[17,11]];
  addBenches(room.scene,room,wood,anchors);
 }

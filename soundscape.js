@@ -131,7 +131,17 @@ export function createSoundscape(button){
    voice.onended=()=>{voice.disconnect();gain.disconnect();};voice.start();
   }catch(e){neighLoading=null;console.warn(e);}
  }
- return {update,neigh,setVolume(fraction){masterVolume=fraction;setMix();},neighbour:(dx,dz,distance)=>{
+ function reward(money){
+  if(!enabled||!context||context.state!=='running'||document.hidden)return;
+  function note(t,hz,duration,volume,type){
+   const osc=context.createOscillator(),gain=context.createGain();osc.type=type;osc.frequency.value=hz;
+   const at=context.currentTime+t;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   osc.connect(gain).connect(master);osc.start(at);osc.stop(at+duration+.02);osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  }
+  for(const [i,hz] of [392,493.88,587.33].entries())note(i*.115,hz,.38,.12,'triangle');
+  if(money>0)for(const [i,hz] of [1680,2060,1780,2340,1940].entries()){note(.32+i*.066,hz,.15,.085,'sine');note(.32+i*.066,hz*1.56,.08,.029,'sine');}
+ }
+ return {update,neigh,reward,setVolume(fraction){masterVolume=fraction;setMix();},neighbour:(dx,dz,distance)=>{
    if(paused||indoor)return;
    const pan=Math.max(-1,Math.min(1,(dx*Math.cos(cameraYaw)-dz*Math.sin(cameraYaw))/Math.max(1,distance)));
    vary('step-stone',.17*falloff(distance,7),pan*.82);

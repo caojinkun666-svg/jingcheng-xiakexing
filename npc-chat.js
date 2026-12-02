@@ -47,5 +47,5 @@ export function createNpcChat({nearby,story,volume,clearKeys}){
  form.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation();});
  el('sound-toggle').addEventListener('click',()=>queueMicrotask(voices.syncVolume));
  el('game-settings').addEventListener('close',voices.syncVolume);
- return {line,choice,accept(key){npc=null;current='';voices.accept(key);}};
+ return {line,choice,thanks(person,line){if(!person)return;remember(person.name,line);setTimeout(()=>{if(!talk.open&&!document.hidden)voices.say(person,line);},140);},accept(key){npc=null;current='';voices.accept(key);}};
 }

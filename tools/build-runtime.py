@@ -23,15 +23,35 @@ async function download() {
     try {
       const response = await fetch(runtime.href, {cache: attempt ? 'reload' : 'default'});
       if (!response.ok) throw new Error('服务器返回 HTTP ' + response.status);
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== Number(runtime.dataset.bytes)) throw new Error('下载的游戏程序不完整');
-      return new Blob([bytes], {type: 'text/javascript'});
+      const expected = Number(runtime.dataset.bytes), chunks = [];
+      let received = 0;
+      if (response.body) {
+        const reader = response.body.getReader();
+        let lastUpdate = -Infinity;
+        while (true) {
+          const {done, value} = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (performance.now() - lastUpdate > 120 || received === expected) {
+            lastUpdate = performance.now();
+            notify('opening-progress', {value: Math.min(7, 1 + Math.floor(6 * received / expected)), label: '正在读取游戏程序', note: '已读取 ' + Math.ceil(received / 1024) + ' / ' + Math.ceil(expected / 1024) + ' KB'});
+          }
+        }
+      } else {
+        const bytes = await response.arrayBuffer();
+        chunks.push(bytes);
+        received = bytes.byteLength;
+      }
+      if (received !== expected) throw new Error('下载的游戏程序不完整');
+      return new Blob(chunks, {type: 'text/javascript'});
     } catch (error) {
       if (attempt === 2) throw new Error('游戏程序下载失败，已重试两次。' + error.message);
     }
   }
 }
 try {
+  await window.journeyRequested;
   const file = URL.createObjectURL(await download());
   try { await import(file); } finally { URL.revokeObjectURL(file); }
 } catch (error) {
@@ -45,16 +65,16 @@ def build(game, executable):
         (stage / 'vendor').mkdir()
         for folder in (Path('.'), Path('vendor')):
             for source in (game / folder).glob('*.js'):
-                if source.name == 'runtime157.js':
+                if re.fullmatch(r'runtime\d+\.js',source.name):
                     continue
                 (stage / folder / source.name).write_bytes(MODULE.sub(r'\1', source.read_text('utf-8')).encode())
-        bundle = stage / 'runtime157.js'
+        bundle = stage / 'runtime162.js'
         subprocess.run([executable, 'game-v3.js', '--bundle', '--format=esm', '--platform=browser',
                         '--target=es2022', '--alias:three=./vendor/three.module.js', '--charset=utf8',
                         '--minify', '--legal-comments=inline', '--outfile=' + str(bundle)], cwd=stage, check=True)
         data = bundle.read_bytes()
     token = hashlib.sha256(data).hexdigest()[:16]
-    tag = f'<link id="game-runtime" rel="preload" as="fetch" crossorigin="anonymous" href="runtime157.js?v={token}" data-bytes="{len(data)}" fetchpriority="high">'
+    tag = f'<link id="game-runtime" rel="game-source" href="runtime162.js?v={token}" data-bytes="{len(data)}" fetchpriority="high">'
     html = game / 'index.html'
     raw = html.read_bytes()
     text = raw.decode().replace('\r\n', '\n')
@@ -66,7 +86,7 @@ def build(game, executable):
         text, count = re.subn(r"""<script type="module">import\('\./game-v3\.js\?v=\d+'\).*?</script>""", lambda _: BOOT, text, count=1)
     if count != 1 or tag not in text:
         raise ValueError('Could not identify the game entry in index.html')
-    (game / 'runtime157.js').write_bytes(data)
+    (game / 'runtime162.js').write_bytes(data)
     html.write_bytes((text.replace('\n', '\r\n') if b'\r\n' in raw else text).encode())
     print(game, len(data), token)
 

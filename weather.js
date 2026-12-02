@@ -1,3 +1,4 @@
+import {qingyangPlot,winePlot,formerWinePlot,templeFairPlot,bedroomPlots,estateLocal,fairStalls} from './landmark-layout.js';
 import {installMountains} from './mountains.js?v=61';
 import {installNightLamps} from './night-lamps.js?v=154';
 import {installNightMarket} from './night-market.js?v=96';
@@ -25,7 +26,24 @@ export async function createWeather(scene,city,sun,hemi,portals){
     }
   }
   if(districts.get(sector(x,z))?.some(b=>Math.abs(x-b.x)<b.w&&Math.abs(z-b.z)<b.d&&under(b.asset,-b.side*(z-b.z),b.side*(x-b.x))))return true;
-  if(Math.abs(x)<23&&Math.abs(z+200)<33)return under("qingyang",z+200,-x);
+  const q=qingyangPlot,inn=winePlot,old=formerWinePlot,fair=templeFairPlot;
+  if(Math.abs(x-q.x)<=q.halfWidth&&Math.abs(z-q.z)<=q.halfDepth)return under('qingyang',x-q.x,z-q.z);
+  if(Math.abs(x)<23&&Math.abs(z+200)<33)return false;
+  const {u,v}=estateLocal(x,z);
+  function roofAt(px,pz){const c=Math.floor((px+225)*2),r=Math.floor((pz+245)*2),i=r*900+c;return c>=0&&r>=0&&c<900&&r<1640&&!!(roof[i>>3]&(1<<(i&7)));}
+  if(Math.abs(u)<15&&Math.abs(v)<18)return roofAt(161.2+2*u,-111.8+2*v);
+  if(Math.abs(x-161.2)<29&&Math.abs(z+111.8)<35)return false;
+  for(const b of bedroomPlots){
+   if(Math.abs(x-b.x)<9.1&&Math.abs(z-b.z)<6.5)return roofAt(b.oldX+x-b.x,b.oldZ+z-b.z);
+   if(Math.abs(x-b.oldX)<9&&Math.abs(z-b.oldZ)<6.5)return false;
+  }
+  if(fairStalls.some(([sx,sz])=>Math.abs(x-sx)<4.2&&Math.abs(z-sz)<2.6))return true;
+  if(Math.abs(x-old.x)<=old.halfWidth&&Math.abs(z-old.z)<=old.halfDepth)return false;
+  if(Math.abs(x-inn.x)<=inn.halfWidth&&Math.abs(z-inn.z)<=inn.halfDepth){x+=old.x-inn.x;z+=old.z-inn.z;}
+  else if(Math.abs(x-fair.x)<34&&Math.abs(z-fair.z)<9){
+   if(Math.abs(x-fair.x)<10.4&&Math.abs(z-fair.z)<7.6)return true;
+   return false;
+  }
   const c=Math.floor((x+225)*2),r=Math.floor((z+245)*2),i=r*900+c;
   return c>=0&&r>=0&&c<900&&r<1640&&!!(roof[i>>3]&(1<<(i&7)));
  }

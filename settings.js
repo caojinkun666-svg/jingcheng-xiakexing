@@ -89,6 +89,11 @@ export function setupPreferences(sound, clearMovement, toast) {
     document.body.classList.toggle('hide-npc-labels', !preferences.labels);
   }
 
+  window.addEventListener('title-preferences',({detail})=>{
+    Object.assign(preferences,validated({...preferences,...detail}));
+    if((get('sound-toggle').getAttribute('aria-pressed')==='true')!==detail.audio)get('sound-toggle').click();
+    showGuideState();apply();
+  });
   apply();
   get('open-settings').addEventListener('click', () => {
     clearMovement();

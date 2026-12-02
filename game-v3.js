@@ -1,3 +1,6 @@
+import {fitCampFences} from './barricades.js';
+import {cityMouse,indoorView} from './play-controls.js';
+import {streetImpacts} from './street-impact.js';
 import {markDoors} from './door-beacons.js?v=155';
 import {outdoorLanding} from './street-navigation.js?v=155';
 import {setupActivities} from './activities.js?v=155';
@@ -45,7 +48,23 @@ import {createPunchFeedback} from './punch-feedback.js?v=155';
 const sound=createSoundscape($('#sound-toggle'));
 import {createEquipment} from './equipment.js?v=140';
 import {createNpcHealth,vitalsOf} from './npc-vitals.js?v=155';
-const health=createNpcHealth();
+const health=createNpcHealth(),impacts=streetImpacts();
+let rewardTimer;
+let warmRequest=null,lastWarmedActor=null;
+function warmTitleView(){
+ if(!document.getElementById('opening')?.open||lastWarmedActor===actor.root)return Promise.resolve();
+ if(!warmRequest){let resolve;const promise=new Promise(r=>resolve=r);warmRequest={resolve,promise};}
+ return warmRequest.promise;
+}
+function onImpact(a,b,riding){impacts.burst(room?.scene??scene,a,b,riding);}
+function onReward({person,title,money,receipt,line,speak=true}){
+ const slip=$('#reward-slip');clearTimeout(rewardTimer);
+ slip.querySelector('strong').textContent=title;
+ slip.querySelector('output').textContent=(money>0?'铜钱 +'+money+' 文 · ':money<0?'支出 '+(-money)+' 文 · ':'')+receipt;
+ slip.querySelector('small').textContent=(person?.name||'街坊')+'：'+line;
+ slip.hidden=false;slip.showPopover?.();sound.reward(money);if(speak)chat.thanks(person,line);
+ rewardTimer=setTimeout(()=>{slip.hidePopover?.();slip.hidden=true;},5800);
+}
 const hits=createPunchFeedback(sound,{
  canHit:npc=>!npc.vital?.down&&!story?.isQuestNpc(npc.id),
  onHit:(npc,strike)=>health.hit(npc,strike,room??city,actor.root.position)
@@ -59,7 +78,11 @@ reportOpening(4,'正在读取天光与环境');
 const texLoader=new T.TextureLoader(),sky=await texLoader.loadAsync('assets/clear-sky57.webp');sky.colorSpace=T.SRGBColorSpace;sky.mapping=T.EquirectangularReflectionMapping;scene.background=sky;scene.environment=sky;scene.environmentIntensity=.38;scene.fog=new T.Fog('#bbdff4',180,550);
 const followAnchor=new T.Vector3(),travelAxis=new T.Vector3(0,0,-1);let firstPerson=false,eyePitch=0;let snapCamera=true,boomLength=6,cameraRise=0,cameraFloor=null,playerFloor=0,jumpHeight=0,jumpVelocity=0;let mount=null;let sitting=null,nearSeat=null;let city,actor,maps,story,npcSystem={npcs:[],update(){}},ready=false,near=null,nearNPC=null,yaw=0,pitch=.22,distance=6,overview=false,elapsed=0,actualSpeed=0,currentSpeed=0,dusk=false;const keys=new Set(),up=new T.Vector3(0,1,0),velocity=new T.Vector3(),previous=new T.Vector3(),visited=new Set();
 const playerSprintMultiplier=1.25;
-const modal=()=>Boolean(document.querySelector('dialog[open]'));
+const modal=()=>Boolean(document.querySelector('dialog[open]'))||$('#play-help').open;
+const destinations=new Set(['open-equipment','street-chat','open-food-shop','summon-mount','save-game','open-activities','climate','perspective','overview','open-journal','quest-map','hero-rank','help-entry']);
+document.addEventListener('click',e=>{const button=e.target.closest?.('button');if(button&&destinations.has(button.id))button.closest('dialog[open]')?.close();},true);
+$('#help-entry').onclick=()=>{$('#play-help').open=true;keys.clear();};
+$('#leave-session').onclick=()=>{story?.savePosition();location.reload();};
 for(const [button,panel] of [['#open-pack','#pack'],['#open-characters','#characters']]){
  $(button).onclick=()=>{if(!modal()){keys.clear();$(panel).showModal();}};
  $(panel).addEventListener('close',()=>keys.clear());
@@ -84,19 +107,30 @@ const freight=createEscortCargo(scene);
 const companions=createCompanions(id=>story?.setPet(id),toast,()=>keys.clear());
 function teleport(x,z,from){if(!actor)return;health.clearFocus();freight.reset();companions.reset();equipment.cancel();sound.travel();mount?.cancel();actor.cancelPunch();sitting=null;jumpHeight=0;jumpVelocity=0;playerFloor=(room??city).groundAt(x,z,from);cameraFloor=playerFloor;cameraRise=0;snapCamera=true;actor.root.position.set(x,playerFloor,z);currentSpeed=0;actualSpeed=0;overview=false;keys.clear();actor.resetSupport();actor.update(.016,0,elapsed);}
 function capturePlace(){
- if(!window.gameDebug?.npcsLoaded||entering)return null;
+ if(!window.gameDebug?.npcsLoaded||entering||document.body.classList.contains('at-title'))return null;
  const point=sitting?.from??actor.root.position;
  return {room:currentPortal?.name??null,door:currentPortal?.back??null,
    x:point.x,z:point.z,floor:playerFloor,yaw,pitch,facing:actor.root.rotation.y};
 }
 async function restorePlace(place){
  if(!place||![place.x,place.z,place.floor,place.yaw,place.pitch,place.facing].every(Number.isFinite))return false;
- const target=place.room?portals.find(p=>p.name===place.room&&
-   p.back[0]===place.door?.[0]&&p.back[1]===place.door?.[1]):null;
+ if(place.room==='青羊宫内厅'){
+  const gate=city.venues.find(v=>v.name==='青羊宫')?.entry;
+  if(!gate)return false;
+  place={...place,x:gate.x,z:gate.z,floor:city.groundAt(gate.x,gate.z),room:null,door:null};
+ }
+ const entrances=place.room?portals.filter(p=>p.name===place.room):[];
+ const target=entrances.length===1?entrances[0]:entrances.find(p=>p.back[0]===place.door?.[0]&&p.back[1]===place.door?.[1]);
  if(place.room&&!target)return false;
  if(target&&currentPortal!==target){await enterInterior(target);if(currentPortal!==target)return false;}
  if(!target&&room)leaveInterior(true);
- teleport(place.x,place.z,place.floor);
+ let x=place.x,z=place.z;
+ if(!place.room&&city.blocked(x,z,0,place.floor)){
+  const safe=outdoorLanding(city,x,z)??outdoorLanding(city,0,133.9);
+  if(!safe)return false;
+  x=safe.x;z=safe.z;
+ }
+ teleport(x,z,place.floor);
  yaw=place.yaw;pitch=place.pitch;actor.root.rotation.y=place.facing;
  return true;
 }
@@ -117,7 +151,7 @@ function syncStoryRoom(loaded,state){
  });
  if(loaded.fairResidents?.npcs.length===active.length&&active.every(n=>loaded.fairResidents.npcs.includes(n)))return;
  for(const n of active)delete n.trafficCell;
- loaded.fairResidents=residentsInSpace(loaded,active,mount?.blocksFoot);
+ loaded.fairResidents=residentsInSpace(loaded,active,mount?.blocksFoot,{onImpact});
 }
 function prepareInterior(portal){
   if(!prepared.has(portal)){
@@ -148,7 +182,7 @@ async function enterInterior(portal){
 }
 function showVenue(){if(!near)return;visited.add(near.name);near.btn.classList.add('visited');$('#title').textContent=near.name;$('#desc').textContent=near.desc;$('#reference').style.display=near.ref?'block':'none';if(near.ref)$('#reference').src='assets/'+near.ref+'.webp';$('#detail').showModal();keys.clear();}
 window.gameDebug={modelReady:false,npcsLoaded:false};
-async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot);reportOpening(8,'正在铺设街巷与城楼');city=await buildCity(cityRoot);const S=1.3;cityRoot.scale.set(S,1,S);const blocked=city.blocked,ground=city.groundAt;city.blocked=(x,z)=>{const p=contractPlan(x/S,z/S);return blocked(p.x,p.z);};city.groundAt=(x,z,from)=>{const p=contractPlan(x/S,z/S);return ground(p.x,p.z,from);};city.collisions=city.collisions.map(b=>({...b,x:b.x*S,z:b.z*S,w:b.w*S,d:b.d*S}));const point=(x,z)=>{const p=expandPlan(x,z);return {x:p.x*S,z:p.z*S};};
+async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot);reportOpening(8,'正在铺设街巷与城楼');city=await buildCity(cityRoot);const S=1.3;cityRoot.scale.set(S,1,S);const blocked=city.blocked,ground=city.groundAt;city.blocked=(x,z,jump=0)=>{const p=contractPlan(x/S,z/S);return blocked(p.x,p.z,jump);};city.groundAt=(x,z,from)=>{const p=contractPlan(x/S,z/S);return ground(p.x,p.z,from);};city.collisions=city.collisions.map(b=>({...b,x:b.x*S,z:b.z*S,w:b.w*S,d:b.d*S}));const point=(x,z)=>{const p=expandPlan(x,z);return {x:p.x*S,z:p.z*S};};
  city.venues=city.venues.map(v=>{const p=point(v.entry.x,v.entry.z);return {...v,...point(v.x,v.z),entry:new T.Vector3(p.x,v.entry.y,p.z)};});
  city.seats=city.seats.map(seat=>({...seat,...point(seat.x,seat.z)}));
  city.gateSizes=city.gateSizes.map(g=>({...g,...point(g.x,g.z),width:g.width*S*(g.height===36?2:1),depth:g.depth*S*(g.height===36?2:1)}));
@@ -162,13 +196,13 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
  portals.push(winePortal(city,scene,()=>playerFloor),...bedchambers(city,scene),...towerDoors(city,scene),receptionPortal(city,scene));
  for(const door of city.hallDoors)portals.push(estatePortal(city,scene,door));
 
- addBenches(scene,city,city.M.wood,[[9,-191],[-9,-191],[112,208],[-122,200]]);
+ addBenches(scene,city,city.M.wood,[[112,208],[-122,200]]);
  reportOpening(56,'正在设置城门');await finishGateways(scene,city);
  reportOpening(60,'正在张挂灯市花灯');await placeLanternFair(scene,city);
  reportOpening(65,'正在准备四时天色');weatherSystem=await createWeather(scene,city,sun,hemi,portals);
- city.venues.push(fairVenue);doorMarkers=markDoors(scene,city,portals);
+ fitCampFences(scene,city);city.venues.push(fairVenue);doorMarkers=markDoors(scene,city,portals);
  for(const v of city.venues){const b=document.createElement('button');b.textContent='○ '+v.name;b.onclick=()=>{if(maps?.travelOutside(v.entry.x,v.entry.z))yaw=v.yaw??0;else toast('附近没有可达的室外落点');};$('#places').append(b);v.btn=b;}
- story=createStory({capturePlace,restorePlace,clearMovement:()=>keys.clear(),onCollapse:()=>{
+ story=createStory({onReward,capturePlace,restorePlace,clearMovement:()=>keys.clear(),onCollapse:()=>{
    if(room)leaveInterior(true);else teleport(0,133.9);
    mount?.home();yaw=0;actor.root.rotation.y=Math.PI;
  },onLine:chat.line,onChoice:chat.choice,onAccept:chat.accept,getNPCs:()=>npcSystem.npcs,escortReady:()=>npcSystem.npcs.find(n=>n.id==='minister'&&!n.vital?.down)?.actor.root.position.distanceTo(actor.root.position)<9,toast,onUpdate:s=>{
@@ -181,7 +215,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   if(room)syncStoryRoom(room,s);
   if(s.items.includes('京城人情 · 完成'))city.redLantern.emissiveIntensity=2;
  },onComplete:()=>{city.redLantern.emissiveIntensity=2;toast('「灯火归京」完成：花灯点亮，家书送达。');}});
- reportOpening(70,'正在安置坐骑');mount=await placeMount(scene,city,actor,sound.hoof,sound.neigh,(...args)=>(room?.fairResidents??npcSystem).blocksMove?.(...args));
+ reportOpening(70,'正在安置坐骑');mount=await placeMount(scene,city,actor,sound.hoof,sound.neigh,(...args)=>{const people=room?.fairResidents??npcSystem;return args[7]?people.bumpMove?.(...args):people.blocksMove?.(...args);});
  cycleCharacter=setupCharacters(actor,actorOptions,()=>{equipment.cancel();if(!mount.active){actor.update(0,0,elapsed,jumpHeight);if(sitting)actor.sit(sitting.seat,sitting.weight);}});
  const summon=$('#summon-mount');summon.disabled=false;
  summon.onclick=()=>{
@@ -190,8 +224,9 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   const message=mount.summon((x,z)=>(room?.fairResidents??npcSystem).npcs.some(n=>!n.vital?.down&&Math.hypot(x-n.actor.root.position.x,z-n.actor.root.position.z)<1.4&&Math.abs(n.actor.root.position.y-actor.root.position.y)<2));
   toast(message);summon.blur();
  };
+ window.prepareArrivalActor=cycleCharacter.prepare;window.dispatchEvent(new Event('arrival-actors-ready'));
  maps=createMaps({city,getRoom:()=>room,leaveRoom:leaveInterior,portals,getPlayer:()=>actor.root,getNPCs:()=>npcSystem.npcs,getQuestTarget:()=>story.guideTarget||story.target,isAccepted:()=>!!story.guideTarget,getQuestAddress:id=>addresses[id],teleport,toast});
- window.gameDebug={modelReady:true,npcsLoaded:false,mount:mount.state,horses:mount.list,gateSizes:city.gateSizes,gateSegments:city.gateSegments.length,jumpState:()=>({height:jumpHeight,velocity:jumpVelocity}),seats:city.seats,isSitting:()=>Boolean(sitting),venues:city.venues.map(v=>({name:v.name,x:v.entry.x,z:v.entry.z})),teleport,getPosition:()=>actor.root.position.toArray(),blocked:city.blocked,groundAt:city.groundAt,animation:()=>actor.getState(),getMotion:()=>({speed:actualSpeed,facing:actor.root.rotation.y}),buildingCount:city.buildingCount,renderStats:()=>renderer.info.render,cameraTrace:()=>({y:camera.position.y,aim:followAnchor.y,pitch:camera.rotation.x}),cameraDistance:()=>camera.position.distanceTo(actor.root.position),npcs:()=>npcSystem.npcs.map(n=>({id:n.id,name:n.name,rigged:n.actor.rigged,position:n.actor.root.position.toArray(),speed:n.actualSpeed||0,bones:Object.keys(n.actor.bones).length,state:n.actor.getState()})),story:()=>({stage:story.stage,target:story.target}),mapToWorld:maps.mapToWorld,worldToMap:maps.worldToMap,safeLocation:maps.safeLocation};
+ window.gameDebug={modelReady:true,npcsLoaded:false,mount:mount.state,horses:mount.list,gateSizes:city.gateSizes,gateSegments:city.gateSegments.length,jumpState:()=>({height:jumpHeight,velocity:jumpVelocity}),seats:city.seats,isSitting:()=>Boolean(sitting),venues:city.venues.map(v=>({name:v.name,x:v.entry.x,z:v.entry.z})),teleport,getPosition:()=>actor.root.position.toArray(),blocked:city.blocked,groundAt:city.groundAt,animation:()=>actor.getState(),getMotion:()=>({speed:actualSpeed,facing:actor.root.rotation.y}),buildingCount:city.buildingCount,renderStats:()=>renderer.info.render,cameraTrace:()=>({yaw,y:camera.position.y,aim:followAnchor.y,pitch:camera.rotation.x}),cameraDistance:()=>camera.position.distanceTo(actor.root.position),npcs:()=>npcSystem.npcs.map(n=>({id:n.id,name:n.name,rigged:n.actor.rigged,position:n.actor.root.position.toArray(),speed:n.actualSpeed||0,bones:Object.keys(n.actor.bones).length,state:n.actor.getState()})),story:()=>({stage:story.stage,target:story.target}),mapToWorld:maps.mapToWorld,worldToMap:maps.worldToMap,safeLocation:maps.safeLocation};
 
  reportOpening(74,'正在迎接京城街坊');
  $('#npcstatus').textContent='正在迎接街坊……';
@@ -199,17 +234,39 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   $('#npcstatus').textContent=`街坊载入 ${n}/${total}`;
   if(n===total)reportOpening(84,'正在布置灯市人群');
   else reportOpening(74+Math.floor(10*n/total),'正在迎接京城街坊',`已就位 ${n} / ${total} 位街坊`);
- },mount.blocksFoot);
+ },mount.blocksFoot,onImpact);
  // Quest speakers on the street must have an approach from the gates, including in wet weather.
+ const stops={merchant:['裁缝店',2.5,1.0],waiter:['茶楼',2.2,.8],smith:['铁匠铺',2.1,1.3],farmer:['灯会',-2,1.4],girl:['灯会',3.4,1.8],'open-space-18':['戏院',2.3,.65],'open-space-10':['天坛祈年殿',2.7,1.6],'open-space-8':['湖心日晷',2.1,.8]};
  for(const n of npcSystem.npcs){
   if(!story.isQuestNpc(n.id)||n.prop||n.id==='rider')continue;
-  const p=n.actor.root.position,spot=outdoorLanding(city,p.x,p.z);
-  if(spot?.adjusted){p.set(spot.x,city.groundAt(spot.x,spot.z),spot.z);n.x=p.x;n.z=p.z;
+  const p=n.actor.root.position,site=stops[n.id],place=site&&city.venues.find(v=>v.name===site[0]);
+  const spot=place?outdoorLanding(city,place.entry.x+site[1],place.entry.z+site[2]):outdoorLanding(city,p.x,p.z);
+  if(spot&&(place||spot.adjusted)){p.set(spot.x,city.groundAt(spot.x,spot.z),spot.z);n.x=p.x;n.z=p.z;
    if(n.path){n.path=undefined;n.actualSpeed=0;}}
   if(n.path?.some(([x,z])=>outdoorLanding(city,x,z)?.adjusted!==false)){n.path=undefined;n.actualSpeed=0;}
   n.fairFixed=true;
  }
- reportOpening(90,'正在准备首屏光影');updateRelief=stageRelief(scene,city,npcSystem.npcs);reportOpening(98,'正在确认入城位置');if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
+ reportOpening(90,'正在准备首屏光影');updateRelief=stageRelief(scene,city,npcSystem.npcs);reportOpening(98,'正在确认入城位置');if(story.state.place)await restorePlace(story.state.place);$('#open-companions').disabled=false;$('#save-game').disabled=false;document.querySelector('#open-equipment').disabled=false;window.gameDebug.npcsLoaded=true;
+ const fresh=story.stage==='gate'&&!story.state.place;
+ if(fresh){yaw=0;pitch=.22;actor.root.rotation.y=Math.PI;}
+ const titleSkin=()=>document.querySelector('#title-choose [data-traveller][aria-pressed="true"]')?.dataset.traveller??'hero';
+ let changingSkin=Promise.resolve();
+ function titleSelect(id,confirm){
+  const act=async()=>{
+   if(confirm)return cycleCharacter.select(id);
+   await cycleCharacter.prepare(id);
+   if(id!==titleSkin()||!document.getElementById('opening')?.open)return false;
+   return cycleCharacter.preview(id);
+  };
+  const change=changingSkin.then(act);changingSkin=change.catch(()=>false);return change;
+ }
+ async function preview(id){
+  if(await titleSelect(id,false)&&!document.body.classList.contains('in-prologue'))await warmTitleView();
+ }
+ window.gameEntry={fresh,preview,select:id=>titleSelect(id,true),warm:warmTitleView,enter(){noviceGuide.start();}};
+ // Warm the actual selected mesh and spawn view together. A playing film keeps the 3D renderer idle.
+ await preview(titleSkin()).catch(()=>{});
+ window.dispatchEvent(new Event('opening-ready'));$('#npcstatus').textContent=`全城街坊 ${npcSystem.npcs.length} 人`;story.update();
  for(const n of npcSystem.npcs){vitalsOf(n);if(n.extra)continue;const label=document.createElement('span');label.className='npc-label';label.textContent=n.name;$('#npc-labels').append(label);n.label=label;}
  }catch(e){window.dispatchEvent(new CustomEvent('opening-error',{detail:{message:e?.message||e?.target?.currentSrc||'场景资源解析失败'}}));$('#status').textContent='载入失败：'+e.message;toast('素材载入失败，请刷新页面。');console.error(e);}}
 initialise();
@@ -221,19 +278,21 @@ function interactWithHorse(){
  return (!nearSeat||d<Math.hypot(pos.x-nearSeat.x,pos.z-nearSeat.z))&&(!nearNPC||d<nearNPC.actor.root.position.distanceTo(pos));
 }
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(document.body.classList.contains('at-title'))return;
+ if($('#play-help').open&&['5','escape'].includes(k)){e.preventDefault();$('#play-help').open=false;mouse.capture();return;}
  if(k==='5'){
   if(!ready||entering||modal()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
   e.preventDefault();
-  const help=$('#play-help');help.open=!help.open;
+  const help=$('#play-help');help.open=!help.open;keys.clear();if(help.open)mouse.release();
   return;
  }
  if(k==='2'){
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable=true]'))return;
   if(!ready||entering||(modal()&&!$('#companions').open))return;
-  e.preventDefault();if($('#companions').open)$('#companions').close();else companions.open();
+  e.preventDefault();if($('#companions').open){$('#companions').close();mouse.capture();}else companions.open();
   return;
  }
- if($('#rank-panel').open||$('#save-panel').open||$('#companions').open||$('#food-shop').open||$('#activities').open||$('#game-settings').open||$('#street-log').open||$('#equipment').open)return;if(k==='control'){document.body.classList.add('free-cursor');lastPointer=null;}if($('#talk').open||$('#story-journal').open)return;if(entering||$('#weather-panel').open||$('#pack').open||$('#characters').open)return;if(room&&k==='g'&&nearNPC&&!modal()&&!sitting&&!mount?.active){keys.clear();story.talk(nearNPC);return;}if(room&&['g','r'].includes(k)){if(k==='r')leaveInterior(true);return;}if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='m'&&maps){if($('#map').open)$('#map').close();else{keys.clear();maps.open();}}if(modal())return;
+ if($('#rank-panel').open||$('#save-panel').open||$('#companions').open||$('#food-shop').open||$('#activities').open||$('#game-settings').open||$('#street-log').open||$('#equipment').open)return;if($('#talk').open||$('#story-journal').open)return;if(entering||$('#weather-panel').open||$('#pack').open||$('#characters').open)return;if(room&&k==='g'&&nearNPC&&!modal()&&!sitting&&!mount?.active){keys.clear();story.talk(nearNPC);return;}if(room&&['g','r'].includes(k)){if(k==='r')leaveInterior(true);return;}if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='m'&&maps){if($('#map').open){$('#map').close();mouse.capture();}else{keys.clear();maps.open();}}if(modal())return;
  if(k==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.('input,textarea,[contenteditable=true]')){
   if(ready&&npcSystem&&!overview&&!sitting&&!mount?.active&&jumpHeight<=.001&&jumpVelocity===0){const move=equipment.startForm();if(move){e.preventDefault();toast(move);}}return;
  }
@@ -245,7 +304,7 @@ $('#talk').addEventListener('close',()=>{
  keys.clear();
 });
 $('#story-journal').addEventListener('close',()=>keys.clear());
-$('#close').onclick=()=>$('#detail').close();$('#overview').onclick=()=>{overview=!overview;snapCamera=true;};
+$('#close').onclick=()=>$('#detail').close();$('#overview').onclick=()=>{overview=!overview;snapCamera=true;if(overview)mouse.release();else mouse.capture();};
 function toggleView(){
  if(!ready||modal()||entering)return;
  overview=false;firstPerson=!firstPerson;snapCamera=true;
@@ -254,34 +313,18 @@ function toggleView(){
  $('#perspective').setAttribute('aria-pressed',String(firstPerson));
  toast(label);
 }
-$('#perspective').onclick=toggleView;
+$('#perspective').onclick=()=>{toggleView();if(!overview)mouse.capture();};
 $('#quest-map').onclick=()=>{keys.clear();maps?.open();};
 const view=renderer.domElement;
-let lastPointer=null;
-function rememberPointer(e){
- if(e.isPrimary)lastPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
-}
-view.addEventListener('pointerenter',rememberPointer);
+const mouse=cityMouse(view,()=>ready&&!modal()&&!entering&&!overview&&!document.body.classList.contains('at-title'),(dx,dy)=>{
+ yaw-=dx*.004*(preferences.look/100);
+ if(firstPerson)eyePitch=T.MathUtils.clamp(eyePitch-dy*.003*(preferences.look/100),-1.25,1.25);
+ else pitch=T.MathUtils.clamp(pitch+dy*.003*(preferences.look/100),-.12,1.1);
+});
 view.addEventListener('pointerdown',e=>{
- if(!e.isPrimary)return;
- rememberPointer(e);
- if(e.pointerType!=='mouse')view.setPointerCapture(e.pointerId);
- else if(!e.ctrlKey&&!keys.has('control')&&e.button===0&&ready&&!modal()&&!overview&&!sitting&&!mount?.active&&!entering){if(!equipment.attack()){if(firstPerson)actor.root.rotation.y=yaw+Math.PI;actor.punch();}}
+ if(!e.isPrimary||e.button!==0||e.ctrlKey||keys.has('control')||!ready||modal()||overview||sitting||mount?.active||entering||document.body.classList.contains('at-title'))return;
+ if(e.pointerType==='mouse'&&!equipment.attack()){if(firstPerson)actor.root.rotation.y=yaw+Math.PI;actor.punch();}
 });
-view.addEventListener('pointermove',e=>{
- if(!e.isPrimary)return;
- const previous=lastPointer;
- rememberPointer(e);
- if(e.ctrlKey||keys.has('control')||previous?.id!==e.pointerId||modal()||overview)return;
- if(e.pointerType!=='mouse'&&!e.buttons)return;
- yaw-=(e.clientX-previous.x)*.004*(preferences.look/100);
- if(firstPerson)eyePitch=T.MathUtils.clamp(eyePitch-(e.clientY-previous.y)*.003*(preferences.look/100),-1.25,1.25);
- else pitch=T.MathUtils.clamp(pitch+(e.clientY-previous.y)*.003*(preferences.look/100),-.12,1.1);
-});
-function forgetPointer(e){if(lastPointer?.id===e.pointerId)lastPointer=null;}
-view.addEventListener('pointerleave',forgetPointer);
-view.addEventListener('pointercancel',forgetPointer);
-window.addEventListener('blur',()=>{lastPointer=null;document.body.classList.remove('free-cursor');});
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(firstPerson&&!overview)return;distance=T.MathUtils.clamp(distance+e.deltaY*.008,3.4,15);},{passive:false});
 function cameraSafe(from,to){
  to=city.qingyangCamera?.(from,to)??to;
@@ -291,7 +334,6 @@ function cameraSafe(from,to){
 
 const guide=createQuestGuide(preferences);
 const clock=new T.Clock();camera.position.set(0,4,111);let hudTimer=0;
-let openingFrameSent=false;
 function renderPlayView(activeScene){
  const eyeView=firstPerson&&!overview;
  const punch=eyeView ? actor.punchWeight() : 0;
@@ -302,9 +344,7 @@ function renderPlayView(activeScene){
   if(eyeView)actor.visual.visible=false;
   try{renderer.render(activeScene,camera);}finally{actor.visual.visible=visible;}
  }
- if(!openingFrameSent&&document.getElementById('opening')?.classList.contains('presenting')&&!renderer.getContext().isContextLost()){
-  openingFrameSent=true;window.dispatchEvent(new Event('opening-first-frame'));
- }
+ if(warmRequest){lastWarmedActor=actor.root;const {resolve}=warmRequest;warmRequest=null;resolve();}
 }
 // Account for time at the boundary of each playable interval, independent of render FPS.
 let lastHungerTime=performance.now(),hungerRunning=false;
@@ -312,27 +352,35 @@ function syncHungerClock(){
  const now=performance.now();
  if(hungerRunning)story.advanceHunger((now-lastHungerTime)/1000);
  lastHungerTime=now;
- hungerRunning=Boolean(story&&window.gameDebug?.npcsLoaded&&!document.hidden&&!entering&&!modal());
+ hungerRunning=Boolean(story&&window.gameDebug?.npcsLoaded&&!document.hidden&&!entering&&!modal()&&!document.body.classList.contains('at-title'));
 }
 new MutationObserver(syncHungerClock).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 document.addEventListener('visibilitychange',syncHungerClock);
 setInterval(syncHungerClock,500);
 function frame(){requestAnimationFrame(frame);const realDt=clock.getDelta(),dt=Math.min(realDt,.065);
-if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equipment.cancel();if($('#activities').open||document.getElementById('opening')?.matches('[open]:not(.presenting)'))return;elapsed+=dt;if(!ready){renderer.render(scene,camera);return;}const player=actor.root,walk=room??city;playerFloor=sitting?.floor??walk.groundAt(player.position.x,player.position.z,playerFloor);weatherSystem?.update(realDt,player.position,Boolean(room));city?.updateFestival?.(weatherSystem?.nightAmount??0);room?.updateLights(weatherSystem?.nightAmount??0,elapsed);dusk=weatherSystem?.night??false;equipment.restore();hits.restore();previous.copy(player.position);sound.update(player.position.x,player.position.z,!!room,dusk,modal(),yaw);let x=0,z=0;if(!entering&&!modal()&&!sitting&&(!equipment.inForm||equipment.mobileForm)){x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);z=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);}const riding=mount?.update(dt,elapsed,x,z,yaw,keys.has('shift'))??false;
+if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equipment.cancel();if($('#activities').open||(document.getElementById('opening')?.open&&(!warmRequest||document.body.classList.contains('in-prologue'))))return;elapsed+=dt;if(!ready){renderer.render(scene,camera);return;}const player=actor.root,walk=room??city;playerFloor=sitting?.floor??walk.groundAt(player.position.x,player.position.z,playerFloor);weatherSystem?.update(realDt,player.position,Boolean(room));city?.updateFestival?.(weatherSystem?.nightAmount??0);room?.updateLights(weatherSystem?.nightAmount??0,elapsed);dusk=weatherSystem?.night??false;equipment.restore();hits.restore();previous.copy(player.position);sound.update(player.position.x,player.position.z,!!room,dusk,modal(),yaw);let x=0,z=0;if(!entering&&!modal()&&!sitting&&(!equipment.inForm||equipment.mobileForm)){x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);z=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);}const riding=mount?.update(dt,elapsed,x,z,yaw,keys.has('shift'))??false;
  const equipmentDt=equipment.inForm?realDt:dt;
  if(!riding){const moving=Boolean(x||z);currentSpeed=T.MathUtils.damp(currentSpeed,moving?(keys.has('shift')?actor.runSpeed*playerSprintMultiplier*(story?.actionFactor??1):actor.walkSpeed):0,12,dt);
  if(moving||equipment.inForm){
   if(equipment.inForm&&!moving)equipment.formStep(equipmentDt,velocity);
   else velocity.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(currentSpeed*dt);
   const steps=Math.max(1,Math.ceil(velocity.length()/.14)),p=player.position;
-  const advance=(nx,nz)=>{
-   if(nx===p.x&&nz===p.z)return;
-   const feet=playerFloor+jumpHeight;
-   if(mount?.blocksFoot(nx,nz,feet)||(room?.fairResidents??npcSystem).blocksMove?.(p.x,p.z,nx,nz,feet)||
-      walk.blocked(nx,nz,jumpHeight)||walk.canStep?.(p.x,p.z,nx,nz,playerFloor)===false)return;
-   p.x=nx;p.z=nz;playerFloor=walk.groundAt(nx,nz,playerFloor);
-  };
-  for(let i=0;i<steps;i++){advance(p.x+velocity.x/steps,p.z);advance(p.x,p.z+velocity.z/steps);}
+  const terrainFree=(nx,nz)=>!walk.blocked(nx,nz,jumpHeight,playerFloor)&&walk.canStep?.(p.x,p.z,nx,nz,playerFloor)!==false&&!mount?.blocksFoot(nx,nz,playerFloor+jumpHeight);
+  function advance(nx,nz){
+   if((nx===p.x&&nz===p.z)||!terrainFree(nx,nz)||(room?.fairResidents??npcSystem).bumpMove?.(p.x,p.z,nx,nz,playerFloor+jumpHeight))return false;
+   p.x=nx;p.z=nz;playerFloor=walk.groundAt(nx,nz,playerFloor);return true;
+  }
+  for(let i=0;i<steps;i++){
+   const dx=velocity.x/steps,dz=velocity.z/steps;
+   if(advance(p.x+dx,p.z+dz))continue;
+   const horizontal=advance(p.x+dx,p.z),vertical=advance(p.x,p.z+dz);
+   if(horizontal||vertical)continue;
+   const len=Math.hypot(dx,dz);if(!len)continue;
+   for(const sign of [1,-1]){
+    const sx=(dx*.60-dz*sign*.80)/len,sz=(dz*.60+dx*sign*.80)/len;
+    if(terrainFree(p.x+sx*.5,p.z+sz*.5)&&advance(p.x+sx*len,p.z+sz*len))break;
+   }
+  }
   const movedX=player.position.x-previous.x,movedZ=player.position.z-previous.z;
   if(moving&&Math.hypot(movedX,movedZ)>1e-5){
    noviceGuide.walk(movedX,movedZ);
@@ -359,7 +407,7 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
  if(room){const h=mount?.active?mount.state():null;room.fairResidents.update(dt,elapsed,player.position,sound.neighbour,h?.mode==='ridden'?h:null);}
  freight.update(dt,player,!room&&!entering,story?.cargoKey,city.groundAt);
  if(story?.speaker)story.speaker.inConversation=true;
- if(!room){city.update(elapsed,dt);const horse=mount?.active?mount.state():null;npcSystem.update(dt,elapsed,player.position,sound.neighbour,horse?.mode==='ridden'?horse:null);}hits.update(dt,room?.scene??scene);companions.update(room?.scene??scene,walk,player,playerFloor,riding,dt);maps?.update(dt);
+ if(!room){city.update(elapsed,dt);const horse=mount?.active?mount.state():null;npcSystem.update(dt,elapsed,player.position,sound.neighbour,horse?.mode==='ridden'?horse:null);}hits.update(dt,room?.scene??scene);impacts.update(dt);companions.update(room?.scene??scene,walk,player,playerFloor,riding,dt);maps?.update(dt);
  // Average nearby tread heights along the actual direction of travel. Ignore cliffs and other floors.
  const strideX=player.position.x-previous.x,strideZ=player.position.z-previous.z;
  if(Math.hypot(strideX,strideZ)>.001)travelAxis.set(strideX,0,strideZ).normalize();
@@ -388,7 +436,11 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
   }
   target.copy(dest);target.x-=Math.sin(yaw)*Math.cos(eyePitch);target.y+=Math.sin(eyePitch);target.z-=Math.cos(yaw)*Math.cos(eyePitch);
   scene.fog.near=180;scene.fog.far=550;
- }else if(overview){dest=new T.Vector3(0,340,230);scene.fog.near=380;scene.fog.far=680;}else{dest=new T.Vector3(Math.sin(yaw)*distance,1.6+Math.sin(pitch)*distance,Math.cos(yaw)*distance).add(eyeBase);const offset=dest.clone().sub(target),allowed=(room?room.safeCamera(target,dest):cameraSafe(target,dest)).distanceTo(target);
+ }else if(overview){dest=new T.Vector3(0,340,230);scene.fog.near=380;scene.fog.far=680;}else if(room){
+ const solution=indoorView(room,target,yaw,pitch,distance),allowed=solution.allowed;
+ boomLength=snapCamera?allowed:Math.min(allowed,T.MathUtils.damp(boomLength,allowed,8,dt));
+ dest=target.clone().addScaledVector(solution.dir,Math.max(.005,boomLength));
+ }else{dest=new T.Vector3(Math.sin(yaw)*distance,1.6+Math.sin(pitch)*distance,Math.cos(yaw)*distance).add(eyeBase);const offset=dest.clone().sub(target),allowed=(room?room.safeCamera(target,dest):cameraSafe(target,dest)).distanceTo(target);
  const teaDistance=Math.max(Math.abs(player.position.x-expandWorld(-91,-37.7).x)-6,Math.abs(player.position.z-expandWorld(-91,-37.7).z)-3.6);
  const boomGoal=Math.min(allowed,T.MathUtils.lerp(2.5,offset.length(),T.MathUtils.smoothstep(teaDistance,0,3)));
  boomLength=snapCamera?boomGoal:Math.min(allowed,T.MathUtils.damp(boomLength,boomGoal,9,dt));dest=target.clone().addScaledVector(offset.normalize(),boomLength);

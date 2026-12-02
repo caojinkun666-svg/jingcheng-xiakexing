@@ -1,9 +1,8 @@
+import {marketRoster} from './market-roster158.js';
 import {clearBody} from './resident-space.js?v=86';
 import {loadActor} from './actor-v3.js?v=44';
 
-const heights=[1.65,1.79,1.69,1.67,1.27,1.77,1.64,1.71,1.75,1.60];
 const identities=['端盘伙计','戏班伶人','采买街坊','布行客人','赶集孩童','巡街武士','逛街姑娘','书生','出游官员','街坊长者'];
-const clothes=[0,3,6,2,7,4,9,null,2,3,6,5,7,8];
 export function walkable(city,x,z,nx,nz,parkedHorse){
  const count=Math.max(1,Math.ceil(Math.hypot(nx-x,nz-z)/.32));let px=x,pz=z,h=city.groundAt(x,z);
  for(let i=0;i<=count;i++){
@@ -14,43 +13,25 @@ export function walkable(city,x,z,nx,nz,parkedHorse){
  return true;
 }
 export async function fillMarkets(scene,city,npcs,parkedHorse){
- // Centres, orientation, street length, carriageway half-width and population in world metres.
- const streets=[
-  ['old',0,91,0,63,5.4,37],['old',-21,118.3,1,68,2.85,24],['old',22,58.5,1,64,2.9,21],
-  ['link',0,199,0,73,6.45,36],
-  ['south',0,388,0,54,7.1,46],['south',-32,388,1,54,5.8,21],['south',32,388,1,54,5.8,21],
-  ['stage',-55,115,1,13,2.9,4],
-  ['old',0,97,0,38,5.4,14],['old',44,118.3,1,34,2.9,10],
-  ['link',0,212,0,42,6.45,14],
-  ['south',0,305,0,39,6.5,14],['south',0,349,0,37,6.6,12],
-  ['south',0,389,0,40,7.1,8],['south',0,430,0,31,6.6,8]
- ];
- let seed=17421,serial=0;
- const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const plans=[],spots=npcs.map(n=>n.actor.root.position);
- for(const [district,cx,cz,cross,length,half,count] of streets){
-  let made=0;
-  for(let attempt=0;made<count&&attempt<count*55;attempt++){
-   // Small groups linger by shopfronts, with other walkers crossing between them.
-   const browsing=made%5<2,cluster=Math.floor(made/7)%4;
-   const u=browsing?((cluster+.5)/4-.5)*length+(random()-.5)*Math.min(8,length/3):(random()-.5)*length;
-   const side=browsing?(cluster%2===0?-1:1):(random()<.5?-1:1);
-   const lane=side*(browsing?.62+random()*.34:.15+random()*.83)*half;
-   const x=cx+(cross?u:lane),z=cz+(cross?lane:u);
-   const stride=(random()<.5?-1:1)*(browsing?1.2+random()*2.5:2.2+random()*5.6);
-   const across=(random()-.5)*(made%4===0?half*1.7:1.4);
-   const end=[x+(cross?stride:across),z+(cross?across:stride)];
-   if(spots.some(p=>(p.x-x)**2+(p.z-z)**2<.95**2)||!walkable(city,x,z,...end,parkedHorse))continue;
-   const model=district==='stage'&&made<2?1:clothes[(serial+Math.floor(random()*3))%clothes.length];
-   const id='market-walker-'+serial++;
-   const heightOffset=(random()-.5)*.085,paceOffset=random()*.48,phase=random();
-   spots.push({x,z});made++;
-   // Keep vacant slots in the seeded layout so other walkers retain their IDs and routes.
-   if(model===null)continue;
-   const height=heights[model]+heightOffset,speed=(model===9?.66:model===4?1.05:.85)+paceOffset;
-   plans.push({id,name:identities[model],role:'赶集街坊',district,model,height,speed,path:[[x,z],end],phase,browseYaw:browsing?(cross?(side>0?0:Math.PI):side*Math.PI/2):null,extra:true,targetIndex:1});
+ // Use the city's original cast and routes. A moved building may require a nearby pavement.
+ const spots=npcs.map(n=>n.actor.root.position);
+ const plans=marketRoster.map(([serial,district,model,height,speed,phase,browseYaw,original])=>{
+  const [[x,z],[a,b]]=original;
+  let path=null,stand=null;
+  for(let ring=0;ring<=12&&!path;ring++){
+   const count=ring?12:1;
+   for(let i=0;i<count&&!path;i++){
+    const angle=2*Math.PI*i/count,dx=.62*ring*Math.cos(angle),dz=.62*ring*Math.sin(angle);
+    const nx=x+dx,nz=z+dz;
+    if(spots.some(p=>(p.x-nx)**2+(p.z-nz)**2<.75**2)||!clearBody(city,nx,nz))continue;
+    if(!stand)stand=[nx,nz];
+    if(walkable(city,nx,nz,a+dx,b+dz,parkedHorse))path=[[nx,nz],[a+dx,b+dz]];
+   }
   }
- }
+  path??=[stand||[x,z],stand||[x,z]];
+  spots.push({x:path[0][0],z:path[0][1]});
+  return {id:'market-walker-'+serial,name:identities[model],role:'赶集街坊',district,model,height,speed,path,phase,browseYaw,extra:true,targetIndex:1};
+ });
  await Promise.all(plans.map(async spec=>{
   const actor=await loadActor(scene,{url:'assets/market-crowd/citizen-'+spec.model+'.glb?v=127',height:spec.height,walkStyle:'crowd'+spec.model,walkSeed:spec.phase,groundAt:city.groundAt});
   const [[x,z],[a,b]]=spec.path;actor.root.position.set(x,city.groundAt(x,z),z);actor.root.rotation.y=Math.atan2(a-x,b-z);actor.update(.016,0,0);
@@ -60,11 +41,12 @@ export async function fillMarkets(scene,city,npcs,parkedHorse){
 }
 
 // Only neighbours in adjacent cells take part in close-range spacing.
-export function streetTraffic(city,npcs,parkedHorse){
+export function streetTraffic(city,npcs,parkedHorse,onImpact){
  const cells=new Map(),cell=2;
  function index(x,z){return (Math.floor(x/cell)+1024)*2048+Math.floor(z/cell)+1024;}
  const radius=n=>n.id==='rider'?.76:Math.max(.22,Math.min(.39,(n.height??1.65)*.20));
- let playerBodies=[];
+ let playerBodies=[],now=0,nextContact=0;
+ const indexed=new Set();
  function track(n){
   const p=n.actor.root.position,k=index(p.x,p.z);
   if(k===n.trafficCell)return;
@@ -72,8 +54,11 @@ export function streetTraffic(city,npcs,parkedHorse){
   if(!cells.has(k))cells.set(k,new Set());
   cells.get(k).add(n);n.trafficCell=k;
  }
- function refresh(viewer,horse){
-  for(const n of npcs)track(n);
+ function refresh(viewer,horse,time=0){
+  now=time;
+  const visible=new Set(npcs.filter(n=>n.actor.root.visible&&!n.vital?.down));
+  for(const n of indexed)if(!visible.has(n)){cells.get(n.trafficCell)?.delete(n);delete n.trafficCell;indexed.delete(n);}
+  for(const n of visible){indexed.add(n);track(n);}
   playerBodies=[];
   if(horse){
    for(const along of [-.65,0,.65])playerBodies.push({
@@ -90,21 +75,42 @@ export function streetTraffic(city,npcs,parkedHorse){
   const t=length>0?Math.min(1,approach/length):0;
   return (ox+dx*t)**2+(oz+dz*t)**2<(r+cr)**2;
  }
- function blocksMove(ax,az,bx,bz,y,r=.32,height=1.82,self=null){
+ function contact(ax,az,bx,bz,y,r=.32,height=1.82,self=null){
   const k=index(bx,bz);
   for(const dx of [-2048,0,2048])for(const dz of [-1,0,1]){
    const bucket=cells.get(k+dx+dz);if(!bucket)continue;
-   for(const n of bucket){
-    if(n===self||n.vital?.down)continue;
-    const p=n.actor.root.position;
-    if(hits(ax,az,bx,bz,y,height,r,p.x,p.z,p.y,n.height??1.65,radius(n)))return true;
+   for(const n of bucket){if(n===self||n.vital?.down||!n.actor.root.visible)continue;
+    const p=n.actor.root.position;if(hits(ax,az,bx,bz,y,height,r,p.x,p.z,p.y,n.height??1.65,radius(n)))return n;
    }
   }
-  return false;
+  return null;
+ }
+ function blocksMove(...args){return !!contact(...args);}
+ function bumpMove(ax,az,bx,bz,y,r=.32,height=1.82,riding=false){
+  const n=contact(ax,az,bx,bz,y,r,height);if(!n)return false;
+  const p=n.actor.root.position;
+  if(now>=nextContact){nextContact=now+.42;onImpact?.({x:ax,y,z:az},p.clone(),riding);}
+  if(n.inConversation||n.prop||n.vital?.down)return true;
+  const len=Math.hypot(bx-ax,bz-az);if(len<.00001)return true;
+  const dx=(bx-ax)/len,dz=(bz-az)/len,lateral=(p.x-ax)*dz-(p.z-az)*dx;
+  const side=Math.abs(lateral)>.03?Math.sign(lateral):(n.id.length%2?1:-1);
+  for(const sign of [side,-side]){
+   const shift=riding?.76:.40,nx=p.x+dz*shift*sign+dx*.12,nz=p.z-dx*shift*sign+dz*.12;
+   if(!walkable(city,p.x,p.z,nx,nz,parkedHorse)||blocksMove(p.x,p.z,nx,nz,p.y,radius(n),height,n))continue;
+   const home=n.yielding?.home||[p.x,p.z,n.actor.root.rotation.y],ground=city.groundAt(nx,nz,p.y);
+   n.yielding={x:nx,z:nz,home,speed:0,until:now+1.5};
+   p.set(nx,ground,nz);track(n);
+   return !!contact(ax,az,bx,bz,y,r,height);
+  }
+  return true;
  }
  function crowded(n,x,z){
   const p=n.actor.root.position,r=radius(n),height=n.height??1.65;
-  return blocksMove(p.x,p.z,x,z,p.y,r,height,n)||playerBodies.some(body=>
+  const other=contact(p.x,p.z,x,z,p.y,r,height,n);
+  if(other&&now>=nextContact&&playerBodies.some(v=>Math.hypot(v.x-p.x,v.z-p.z)<9)){
+   nextContact=now+.6;onImpact?.(p,other.actor.root.position,false);
+  }
+  return !!other||playerBodies.some(body=>
    hits(p.x,p.z,x,z,p.y,height,r,body.x,body.z,body.y,body.height,body.radius));
  }
  refresh();
@@ -130,6 +136,13 @@ export function streetTraffic(city,npcs,parkedHorse){
     }
    }
    if(y&&!y.returning&&ahead> -2.3&&ahead<look&&Math.abs(lat)<3.1)y.until=time+1.4;
+  }
+  if(!horse&&!y&&n.path&&playerBodies.length){
+   const v=playerBodies[0],dx=p.x-v.x,dz=p.z-v.z,d=Math.hypot(dx,dz);
+   if(d>.05&&d<1.4&&Math.abs(p.y-v.y)<.65){
+    const x=p.x+dx/d*.83,z=p.z+dz/d*.83;
+    if(walkable(city,p.x,p.z,x,z,parkedHorse)&&!crowded(n,x,z))y=n.yielding={x,z,home:[p.x,p.z,root.rotation.y],speed:.5,until:time+1.4};
+   }
   }
   if(!y)return false;
   if(!threat&&time>y.until&&!y.returning){y.x=y.home[0];y.z=y.home[1];y.returning=true;}
@@ -157,5 +170,5 @@ export function streetTraffic(city,npcs,parkedHorse){
   }
   n.actor.update(dt,moved,time,n.path?turn:0);n.actualSpeed=moved;return true;
  }
- return {refresh,track,blocksMove,crowded,avoidance};
+ return {refresh,track,blocksMove,bumpMove,crowded,avoidance};
 }

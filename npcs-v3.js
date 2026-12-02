@@ -9,7 +9,7 @@ import {addFair} from './street-fair.js?v=147';
 import {expandWorld} from './imperial-layout.js';
 import {palaceUniform,watch} from './palace-guards.js';
 import {loadActor} from './actor-v3.js?v=44';
-export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse){
+export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse,onImpact){
  const specs=[
  {id:'girl',name:'阿梨',role:'提灯的小姑娘',url:'girl',height:1.32,x:23,z:90,carry:true},
  {id:'farmer',name:'小禾',role:'农家少年',url:'farmer',height:1.65,x:-3,z:66,fairFixed:true},
@@ -139,9 +139,9 @@ export async function loadNPCs(scene,city,onProgress=()=>{},parkedHorse){
   }};
   npcs.push(singer);
  }
- return {...residentsInSpace(city,npcs,parkedHorse),fair};
+ return {...residentsInSpace(city,npcs,parkedHorse,{onImpact}),fair};
 }
-export function residentsInSpace(city,npcs,parkedHorse){
+export function residentsInSpace(city,npcs,parkedHorse,{onImpact}={}){
  // Three updates invisible descendants during its world-matrix pass. Resume from
  // the current root transform when a distance-culled resident comes back into view.
  for(const npc of npcs){
@@ -152,9 +152,9 @@ export function residentsInSpace(city,npcs,parkedHorse){
    };
   }
  }
- const traffic=streetTraffic(city,npcs,parkedHorse),seekCover=shelterMovement(city,traffic,parkedHorse);
+ const traffic=streetTraffic(city,npcs,parkedHorse,onImpact),seekCover=shelterMovement(city,traffic,parkedHorse);
  function update(frameDt,time,viewer,onFootfall,horse){
-  traffic.refresh(viewer,horse);
+  traffic.refresh(viewer,horse,time);
   for(const npc of npcs){
   let dt=frameDt;
   if(npc.vital?.down||npc.flight){
@@ -252,7 +252,7 @@ export function residentsInSpace(city,npcs,parkedHorse){
   }
   npc.footBeat=beat;
  }}
- return {npcs,update,blocksMove:traffic.blocksMove};
+ return {npcs,update,blocksMove:traffic.blocksMove,bumpMove:traffic.bumpMove};
 }
 export const storySteps=[
  {npc:'girl',objective:'在灯会街找到阿梨，问问她为何发愁。',title:'一盏未亮的灯',text:'今晚庙会要挂祈福灯，可我的灯骨断了。爹爹出远门前说，灯亮起来，他就认得回家的路。你能帮我修好吗？',action:'答应帮她修灯',item:'破损花灯'},
