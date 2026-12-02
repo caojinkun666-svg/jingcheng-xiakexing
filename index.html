@@ -1,11 +1,11 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>京城 · 侠客行</title><link rel="icon" href="data:,"><link id="game-runtime" rel="game-source" href="runtime162.js?v=0e687499d1cc3e65" data-bytes="1212560" fetchpriority="high"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="style-v3.css?v=141"><style>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>京城 · 侠客行</title><link rel="icon" href="data:,"><link id="game-runtime" rel="game-source" href="runtime163.js?v=57f77006aed7af10" data-bytes="1213698" fetchpriority="high"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="style-v3.css?v=141"><style>
 .palace-interior :is(#quest,#overview,#day,#npcstatus,aside details,.outdoor-control,#npc-labels){display:none}
 .free-cursor #world{cursor:default}
 #sound-toggle{margin-left:auto;white-space:nowrap}
 #day{margin-left:0}
 @media(max-width:760px){#sound-toggle{font-size:10px;padding:7px}}
 
-</style><link rel="stylesheet" href="character-panel.css?v=59"><link rel="preload" href="assets/opening69.webp" as="image" fetchpriority="high"><link rel="stylesheet" href="opening.css?v=149"><link rel="stylesheet" href="story76.css?v=143"><link rel="stylesheet" href="hud77.css?v=147"><link rel="stylesheet" href="novice-guide.css?v=1"><link rel="stylesheet" href="journey.css?v=162"><link rel="stylesheet" href="quest-hud160.css"><link rel="stylesheet" href="arrival-film159.css?v=160"><body class="at-title">
+</style><link rel="stylesheet" href="character-panel.css?v=59"><link rel="preload" href="assets/opening69.webp" as="image" fetchpriority="high"><link rel="stylesheet" href="opening.css?v=149"><link rel="stylesheet" href="story76.css?v=143"><link rel="stylesheet" href="hud77.css?v=147"><link rel="stylesheet" href="novice-guide.css?v=1"><link rel="stylesheet" href="journey.css?v=162"><link rel="stylesheet" href="quest-hud160.css?v=163"><link rel="stylesheet" href="arrival-film159.css?v=160"><body class="at-title">
 <dialog id="opening" aria-label="京城侠客行">
  <div class="title-sheet" id="title-home">
    <nav aria-label="主菜单"><button type="button" id="title-start">开始游戏</button><button type="button" id="title-settings">设置</button><button type="button" id="title-exit">退出游戏</button></nav>
@@ -36,15 +36,22 @@
   </div>
   <button type="button" autofocus>跳过片头</button>
  </div>
-</dialog><script src="fullscreen.js?v=68"></script><script src="opening.js?v=162"></script>
+</dialog><script src="fullscreen.js?v=68"></script><script src="opening.js?v=163"></script>
 <canvas id="world" tabindex="-1"></canvas>
 <div id="city-info">
 <button id="minimap" title="点击打开大地图"><canvas id="minicanvas" width="360" height="360"></canvas><span>京城舆图 · 点击展开</span></button>
 <header id="city-brand"><span class="seal">京</span><div><h1>京城 · 侠客行</h1><small>晴日烟火 / 京城游记</small></div></header>
 <aside id="district-panel"><span class="eyebrow">THE OLD CAPITAL</span><h2 id="district">前门长街</h2><p id="status">正在迎接侠客……</p><p id="npcstatus"></p><details><summary>街区地点 · 快速前往</summary><div id="places"></div></details></aside>
-<div id="hunger-hud" aria-label="饱食度"><span>饱食</span><meter id="food-meter" min="0" max="100" value="100"></meter><output id="food-number">100</output></div>
 </div>
-<div id="quest-tracker"><section id="quest" aria-labelledby="quest-title"><span class="eyebrow">当前任务 <b id="quest-count">0/8</b></span><h2 id="quest-title">灯火归京</h2><p id="quest-text">一盏花灯，牵起一城人情。</p><button type="button" id="open-journal" title="打开任务手册（J）">任务手册 <kbd>J</kbd></button> <button id="quest-map">查看地图</button><p id="inventory"></p><button id="restart-story" hidden>重新体验故事</button></section></div>
+<div id="quest-tracker">
+<section id="hero-card" aria-labelledby="hero-name"><button type="button" id="hero-rank" aria-label="查看侠客等级" aria-haspopup="dialog" aria-controls="rank-panel"><span id="hero-level">1</span><small>等级</small></button><div class="hero-portrait"><img id="hero-face" src="assets/portrait-hero58.webp" alt=""></div><div class="hero-account"><h2 id="hero-name">京城侠客</h2><dl>
+<div><dt>金钱</dt><dd><b id="hero-cash">—</b> 文</dd></div>
+<div><dt>名声</dt><dd id="hero-rep">—</dd></div>
+<div><dt>历练</dt><dd id="hero-xp">—</dd></div>
+<div><dt>饱食度</dt><dd id="hero-fullness">—</dd></div>
+</dl><p id="hunger-advice" role="status" hidden>去商店购买食物，再到背包点「食用」。</p></div><dl class="hero-abilities"><div><dt>智力</dt><dd id="hero-wit">—</dd></div><div><dt>敏捷</dt><dd id="hero-agility">—</dd></div><div><dt>力量</dt><dd id="hero-power">—</dd></div></dl></section>
+<nav class="panel-links" aria-label="侠客快捷操作"><button type="button" id="open-journal" title="打开任务手册（J）">任务手册 <kbd>J</kbd></button><button type="button" id="open-equipment" aria-haspopup="dialog" aria-controls="equipment" disabled><img src="assets/jade-equipment155.webp" alt=""><span>装备</span></button><button id="street-chat" aria-label="街谈，和附近人物交谈或查看记录"><img src="assets/jade-chat155.webp" alt=""><span>街谈</span></button></nav>
+<section id="quest" aria-labelledby="quest-title"><span class="eyebrow">当前任务 <b id="quest-count">0/8</b></span><h2 id="quest-title">灯火归京</h2><p id="quest-text">一盏花灯，牵起一城人情。</p><button id="quest-map">查看地图</button><p id="inventory"></p><button id="restart-story" hidden>重新体验故事</button></section></div>
 <div id="step-guide" role="status" hidden></div>
 <div id="arrival-film" hidden><p id="arrival-subtitle" role="status"></p><button id="skip-arrival" type="button">跳过开场 · 空格</button></div>
 <div id="reward-slip" role="status" aria-live="polite" aria-atomic="true" popover="manual" hidden><strong></strong><output></output><small></small></div>
@@ -157,13 +164,7 @@
   <button data-skin="guard" aria-pressed="false"><img src="assets/portrait-guard58.webp" alt=""><span>城门士兵</span></button>
  </div><p role="status">已选用原主角</p>
 
-<section id="hero-card" aria-labelledby="hero-name"><button type="button" id="hero-rank" aria-label="查看侠客等级" aria-haspopup="dialog" aria-controls="rank-panel"><span id="hero-level">1</span><small>等级</small></button><div class="hero-portrait"><img id="hero-face" src="assets/portrait-hero58.webp" alt=""></div><div class="hero-account"><h2 id="hero-name">京城侠客</h2><dl>
-<div><dt>金钱</dt><dd><b id="hero-cash">—</b> 文</dd></div>
-<div><dt>名声</dt><dd id="hero-rep">—</dd></div>
-<div><dt>历练</dt><dd id="hero-xp">—</dd></div>
-<div><dt>饱食度</dt><dd id="hero-fullness">—</dd></div>
-</dl><p id="hunger-advice" role="status" hidden>去商店购买食物，再到背包点「食用」。</p></div><dl class="hero-abilities"><div><dt>智力</dt><dd id="hero-wit">—</dd></div><div><dt>敏捷</dt><dd id="hero-agility">—</dd></div><div><dt>力量</dt><dd id="hero-power">—</dd></div></dl></section>
-<div class="panel-links"><button type="button" id="character-journal" aria-haspopup="dialog" aria-controls="story-journal">任务手册</button><button type="button" id="open-equipment" aria-haspopup="dialog" aria-controls="equipment" disabled><img src="assets/jade-equipment155.webp" alt=""><span>装备</span></button><button id="street-chat" aria-label="街谈，和附近人物交谈或查看记录"><img src="assets/jade-chat155.webp" alt=""><span>街谈</span></button></div></dialog>
+</dialog>
 
 <section id="combat-target" aria-label="受击目标" hidden>
  <div class="combat-heading"><strong id="combat-name"></strong><span id="combat-change"></span><span id="combat-hp"></span></div>

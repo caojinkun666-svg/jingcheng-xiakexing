@@ -124,7 +124,7 @@ export async function createWeather(scene,city,sun,hemi,portals){
   scene.fog.color.copy(dayFog).lerp(wetFog,wetBlend).lerp(eveningFog,.72*twilightWeight).lerp(nightFog,night);
   city.redLantern.emissiveIntensity=.25+2.6*night;
   mountains(seasonIndex,kind,night,wetBlend,dt);
-  illuminate(night,p,indoor);
+  illuminate(night,p,indoor,dt);
   system.marketGlow=night;market(night,p,indoor,elapsed,wetBlend,dt);
   rain.visible=!indoor&&kind==='雨';flakes.visible=!indoor&&kind==='雪';
   if(!rain.visible&&!flakes.visible)return;

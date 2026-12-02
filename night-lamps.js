@@ -160,13 +160,29 @@ export async function installNightLamps(scene,city,portals){
   }
  city.blocked=(x,z,...args)=>Boolean(cells.get(cell(Math.floor(x/4),Math.floor(z/4)))?.some(a=>Math.hypot(x-a.x,z-a.z)<.185))||previous(x,z,...args);
  let tile='',near=[];
- return function illuminate(night,p,inside){
+ const assigned=lights.map(()=>null);
+ return function illuminate(night,p,inside,seconds){
   paper.emissiveIntensity=.04+night*1.48;halo.opacity=night*.16;southHalo.opacity=night*.36;
   const id=Math.floor(p.x/3)+','+Math.floor(p.z/3);
-  if(tile!==id){tile=id;near=heads.slice().sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p)).slice(0,3);}
-  lights.forEach((light,i)=>{const a=near[i];if(!a)return;light.position.copy(a);light.position.y+=2.63;
-   const street=southLamps.has(a);
-   light.distance=street?23:14;
-   light.intensity=inside?0:night*(wallLamps.includes(a)?22:street?78:34)*(1-T.MathUtils.smoothstep(a.distanceTo(p),street?12:8,street?25:17));});
+  if(tile!==id){
+   tile=id;
+   const priority=a=>a.distanceTo(p)-(assigned.includes(a)?1.2:0);
+   near=heads.slice().sort((a,b)=>priority(a)-priority(b)).slice(0,lights.length);
+  }
+  const dt=Math.min(seconds,.10);
+  lights.forEach((light,i)=>{
+   if(!near.includes(assigned[i])&&light.intensity<.10){
+    assigned[i]=near.find(a=>!assigned.includes(a))??null;
+    light.intensity=0;
+    if(assigned[i]){light.position.copy(assigned[i]);light.position.y+=2.63;}
+   }
+   const a=assigned[i];let intensity=0;
+   if(a&&near.includes(a)&&!inside){
+    const street=southLamps.has(a);
+    light.distance=street?23:14;
+    intensity=night*(wallLamps.includes(a)?22:street?78:34)*(1-T.MathUtils.smoothstep(a.distanceTo(p),street?12:8,street?25:17));
+   }
+   light.intensity=T.MathUtils.damp(light.intensity,intensity,9,dt);
+  });
  };
 }

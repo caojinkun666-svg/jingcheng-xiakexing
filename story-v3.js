@@ -143,7 +143,6 @@ export function createStory({getNPCs,onComplete,onReward=()=>{},toast,onLine=()=
    const meter=$('hero-fullness');
    meter.textContent=value?value+'/100':'空腹 '+Math.ceil(seconds)+'秒';
    meter.dataset.low=String(value<60);
-   $('food-meter').value=value;$('food-number').value=value+'/100';$('hunger-hud').classList.toggle('hungry',value<60);
    $('hunger-advice').hidden=value>=60;
    if(value<60&&!hungerWarned)toast('饱食度低于 60，去商店购买食物，再到背包点击「食用」。');
    hungerWarned=value<60;
@@ -311,7 +310,6 @@ export function createStory({getNPCs,onComplete,onReward=()=>{},toast,onLine=()=
  });
  function openJournal(){clearMovement();if(!$('story-journal').open)$('story-journal').showModal();}
  $('open-journal').onclick=openJournal;
- $('character-journal').onclick=()=>{$('characters').close();openJournal();};
  window.addEventListener('keydown',e=>{
    if(e.code!=='KeyJ'||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
    if($('story-journal').open){e.preventDefault();$('story-journal').close();return;}

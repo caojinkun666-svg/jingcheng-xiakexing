@@ -68,13 +68,13 @@ def build(game, executable):
                 if re.fullmatch(r'runtime\d+\.js',source.name):
                     continue
                 (stage / folder / source.name).write_bytes(MODULE.sub(r'\1', source.read_text('utf-8')).encode())
-        bundle = stage / 'runtime162.js'
+        bundle = stage / 'runtime163.js'
         subprocess.run([executable, 'game-v3.js', '--bundle', '--format=esm', '--platform=browser',
                         '--target=es2022', '--alias:three=./vendor/three.module.js', '--charset=utf8',
                         '--minify', '--legal-comments=inline', '--outfile=' + str(bundle)], cwd=stage, check=True)
         data = bundle.read_bytes()
     token = hashlib.sha256(data).hexdigest()[:16]
-    tag = f'<link id="game-runtime" rel="game-source" href="runtime162.js?v={token}" data-bytes="{len(data)}" fetchpriority="high">'
+    tag = f'<link id="game-runtime" rel="game-source" href="runtime163.js?v={token}" data-bytes="{len(data)}" fetchpriority="high">'
     html = game / 'index.html'
     raw = html.read_bytes()
     text = raw.decode().replace('\r\n', '\n')
@@ -86,7 +86,7 @@ def build(game, executable):
         text, count = re.subn(r"""<script type="module">import\('\./game-v3\.js\?v=\d+'\).*?</script>""", lambda _: BOOT, text, count=1)
     if count != 1 or tag not in text:
         raise ValueError('Could not identify the game entry in index.html')
-    (game / 'runtime162.js').write_bytes(data)
+    (game / 'runtime163.js').write_bytes(data)
     html.write_bytes((text.replace('\n', '\r\n') if b'\r\n' in raw else text).encode())
     print(game, len(data), token)
 

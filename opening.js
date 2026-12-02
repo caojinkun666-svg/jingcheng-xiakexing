@@ -3,11 +3,11 @@
  const label=screen.querySelector('.intro-progress-heading [role=status]'),detail=screen.querySelector('.intro-detail'),retry=screen.querySelector('.intro-actions button'),enter=by('title-enter');
  let filmModule,resolveRuntime,replaying=false,choiceTimer;
  const runtimeReady=new Promise(resolve=>resolveRuntime=resolve);
- const filmmaker=()=>filmModule??=import('./arrival.js?v=162');
+ const filmmaker=()=>filmModule??=import('./arrival.js?v=163');
  function hasProgress(){
   try{const saved=JSON.parse(localStorage.getItem('jingcheng.campaign76'));return Boolean(saved?.place||(saved?.node&&saved.node!=='gate')||Number(localStorage.getItem('jingcheng-story03'))>0);}catch{return false;}
  }
- function seenOpening(){try{return localStorage.getItem('jingcheng.arrival162')==='seen';}catch{return false;}}
+ function seenOpening(){try{return localStorage.getItem('jingcheng.arrival163')==='seen';}catch{return false;}}
  function captureForEntry(){
   const canvas=by('world');
   if(!canvas?.requestPointerLock||!matchMedia('(pointer:fine)').matches||document.pointerLockElement)return;
@@ -97,7 +97,7 @@
    progress(99,'正在准备所选角色','正在确认街景首帧');
    await window.gameEntry.warm();clearInterval(waitTimer);progress(100,'京城已就绪','正在入城');
    window.gameEntry.enter();
-   if(result==='completed'||result==='skipped'){try{localStorage.setItem('jingcheng.arrival162','seen');}catch{}}
+   if(result==='completed'||result==='skipped'){try{localStorage.setItem('jingcheng.arrival163','seen');}catch{}}
    screen.close();screen.remove();document.body.classList.remove('at-title');document.body.classList.toggle('play-captured',document.pointerLockElement===by('world'));
    window.dispatchEvent(new Event('journey-capture'));window.dispatchEvent(new Event('journey-entered'));
   }catch(e){if(failed)return;joining=false;clearInterval(waitTimer);screen.classList.remove('awaiting-city');delete screen.dataset.entering;enter.textContent='进入京城';enter.disabled=false;document.exitPointerLock?.();detail.textContent=e.message;buttons[0].focus();}

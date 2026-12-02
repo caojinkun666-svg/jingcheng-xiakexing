@@ -1,139 +1,79 @@
-const clips={
- hero:{name:'市井少年',bytes:4792995},
- white:{name:'江湖侠客',bytes:4815889},
- guard:{name:'城门士兵',bytes:4794393}
-};
-const captions=[
- [
-  0,
-  "暮鼓三响，戏台催场。今晚的四面靠旗，却还在城南。"
- ],
- [
-  5,
-  "柳娘裹紧旗杆，轻轻合上箱盖。"
- ],
- [
-  9,
-  "八角酒楼里，杜镖头备下十六文，等一个送镖的人。"
- ],
- [
-  14,
-  "南门将闭，街上传来一阵蹄声。"
- ],
- [
-  18,
-  "你带着文牒赶到了。"
- ],
- [
-  20.7,
-  "先找南门左卫验过文牒，再去酒楼，接下你的第一趟镖。"
- ]
-];
-let prepared,stopFilm;
-function asset(id,extension){return new URL('assets/arrival-'+id+'162.'+extension,document.baseURI).href;}
-function release(record){
- if(!record)return;
- record.controller.abort();
- if(record.url)URL.revokeObjectURL(record.url);
- if(prepared===record)prepared=null;
+const roles={hero:'市井少年',white:'江湖侠客',guard:'城门士兵'};
+const captions=[[0, "暮鼓响了。四面靠旗，还在城南。"], [5, "柳娘收好旗杆，轻轻合上戏箱。"], [9, "杜镖头备了十六文，在八角酒楼等你。"], [14, "城门将闭。听，马蹄声近了。"], [17.8, "你带着文牒，赶上了。"], [20.8, "先找南门左卫，再去酒楼，接你的第一趟镖吧。"]];
+let prepared,stop;
+function release(){
+ if(!prepared)return;
+ const player=prepared.player;prepared=null;
+ player.pause();player.removeAttribute('src');player.load();player.remove();
 }
-export function cancelPreparedFilm(){if(!stopFilm)release(prepared);}
-async function readFilm(record){
- const response=await fetch(asset(record.id,'mp4'),{signal:record.controller.signal});
- if(!response.ok)throw Error('片头读取失败');
- let blob;
- if(response.body){
-  const reader=response.body.getReader(),chunks=[];
-  while(true){
-   const {done,value}=await reader.read();
-   if(done)break;
-   chunks.push(value);record.loaded+=value.byteLength;
-  }
-  blob=new Blob(chunks,{type:'video/mp4'});
- }else{
-  blob=new Blob([await response.arrayBuffer()],{type:'video/mp4'});record.loaded=blob.size;
- }
- // The versioned clips ship as self-contained files. Avoid playing a truncated success response.
- if(blob.size!==clips[record.id].bytes||await blob.slice(4,8).text()!=='ftyp')throw Error('片头文件不完整');
- if(record.controller.signal.aborted)return;
- record.url=URL.createObjectURL(blob);
-}
+export function cancelPreparedFilm(){if(!stop)release();}
 export function prepareFilm(id){
- if(!Object.hasOwn(clips,id))return;
- if(prepared?.id===id&&!prepared.failed)return prepared;
- release(prepared);
- const record={id,controller:new AbortController(),loaded:0};
- prepared=record;
- record.done=readFilm(record).catch(()=>{record.failed=true;});
- return record;
+ if(!Object.hasOwn(roles,id))return;
+ if(prepared?.id===id&&!prepared.player.error)return prepared;
+ release();
+ const player=document.createElement('video');
+ player.playsInline=true;player.disablePictureInPicture=true;player.preload='metadata';
+ player.poster=new URL('assets/prologue163.webp',document.baseURI).href;
+ player.src=new URL('assets/arrival-'+id+'163.mp4',document.baseURI).href;
+ player.dataset.source=player.src;player.dataset.skin=id;
+ player.setAttribute('aria-label','序章 · 暮鼓催镖，'+roles[id]+'入京');
+ return prepared={player,id};
 }
-export function skipFilm(){stopFilm?.('skipped');}
+export function skipFilm(){stop?.('skipped');}
 export function playFilm(id,{replay=false}={}){
  skipFilm();
- const cover=document.getElementById('opening'),box=document.getElementById('arrival-film'),subtitle=document.getElementById('arrival-subtitle'),skip=document.getElementById('skip-arrival');
- if(!clips[id]||!cover||!box)return Promise.resolve('unavailable');
- const record=prepareFilm(id),player=document.createElement('video'),notice=document.createElement('span');
- player.preload='auto';player.playsInline=true;player.disablePictureInPicture=true;
- player.poster=new URL('assets/prologue162.webp',document.baseURI).href;player.dataset.source=asset(id,'mp4');player.dataset.skin=id;
- player.setAttribute('aria-label','序章 · 暮鼓催镖，'+clips[id].name+'入京');
- notice.className='arrival-buffering';notice.setAttribute('role','status');
- box.prepend(player,notice);cover.append(box);box.hidden=false;
- box.setAttribute('role','region');box.setAttribute('aria-label','暮鼓催镖 · 押镖故事序章');
- document.body.classList.add('in-prologue');
- subtitle.textContent='';skip.textContent=replay?'返回主菜单 · 空格':'跳过开场 · 空格';skip.focus({preventScroll:true});
- let volume=1,muted=false;
- try{muted=localStorage.getItem('jingcheng-sound')==='off';volume=(JSON.parse(localStorage.getItem('jingcheng.preferences'))?.volume??100)/100;}catch{}
- player.volume=Math.min(1,Math.max(0,volume));player.muted=muted;
+ const cover=document.getElementById('opening'),box=document.getElementById('arrival-film');
+ if(!cover||!box||!Object.hasOwn(roles,id))return Promise.resolve('unavailable');
+ const {player}=prepareFilm(id),subtitle=document.getElementById('arrival-subtitle'),skip=document.getElementById('skip-arrival');
+ const note=document.createElement('span'),resume=document.createElement('button');
+ note.className=resume.className='arrival-buffering';note.setAttribute('role','status');note.hidden=resume.hidden=true;
+ resume.type='button';resume.textContent='点击播放序章';
+ player.preload='auto';
+ try{
+  player.muted=localStorage.getItem('jingcheng-sound')==='off';
+  player.volume=Math.min(1,Math.max(0,(JSON.parse(localStorage.getItem('jingcheng.preferences'))?.volume??100)/100));
+ }catch{}
+ box.prepend(player,note,resume);cover.append(box);box.hidden=false;box.setAttribute('role','region');box.setAttribute('aria-label','暮鼓催镖 · 押镖故事序章');
+ document.body.classList.add('in-prologue');subtitle.textContent='';skip.textContent=replay?'返回主菜单 · 空格':'跳过开场 · 空格';
+ skip.focus({preventScroll:true});
  return new Promise(resolve=>{
-  const listeners=new AbortController(),opts={signal:listeners.signal};let ended=false,attached=false,lastValue=-1,lastAdvance=performance.now(),retryAt=0;
-  function end(reason){
+  const ctrl=new AbortController(),opts={signal:ctrl.signal};
+  let ended=false,last=performance.now(),at=-1,buffer=-1;
+  function finish(result){
    if(ended)return;
-   ended=true;clearInterval(watch);listeners.abort();stopFilm=null;player.pause();
-   box.hidden=true;document.body.classList.remove('in-prologue');
-   player.removeAttribute('src');player.load();player.remove();notice.remove();release(record);
-   resolve(reason);
+   ended=true;clearInterval(watch);ctrl.abort();stop=null;box.hidden=true;
+   document.body.classList.remove('in-prologue');note.remove();resume.remove();release();resolve(result);
   }
-  function message(value){if(notice.textContent!==value)notice.textContent=value;notice.hidden=!value;}
   function begin(){
-   if(!attached||ended||document.hidden)return;
-   player.play().catch(error=>{
-    if(ended||document.hidden||error.name==='AbortError')return;
-    if(error.name==='NotAllowedError'&&!player.muted){player.muted=true;player.play().catch(()=>{if(!ended&&!document.hidden)end('unavailable');});}
-    else end('unavailable');
+   if(ended||document.hidden)return;
+   resume.hidden=true;last=performance.now();
+   player.play().catch(e=>{
+    if(ended||document.hidden||e.name==='AbortError')return;
+    if(e.name==='NotAllowedError'){note.hidden=true;resume.hidden=false;return;}
+    finish('unavailable');
    });
   }
   function tick(){
-   const now=performance.now(),value=attached?player.currentTime:record.loaded;
-   if(document.hidden){lastAdvance=now;return;}
-   if(value!==lastValue){lastValue=value;lastAdvance=now;retryAt=0;}
-   const stalled=now-lastAdvance;
-   if(!attached){
-    const pct=Math.min(99,Math.floor(100*record.loaded/clips[id].bytes));
-    message('正在准备序章《暮鼓催镖》　'+pct+'%');
-    if(stalled>12000)end('unavailable');
-   }else if(player.currentTime>0&&stalled<1250){
-    message('');let line=captions[0][1];
-    for(const [start,text] of captions){if(player.currentTime<start)break;line=text;}
-    if(subtitle.textContent!==line)subtitle.textContent=line;
-   }else{
-    message(stalled<1500?'正在打开片头…':'片头暂缓，可按空格跳过');
-    if(stalled>2900&&!retryAt){retryAt=now;begin();}
-    if(stalled>8500)end('unavailable');
-   }
-  }
-  const watch=setInterval(tick,200);stopFilm=end;tick();
-  skip.addEventListener('click',()=>end('skipped'),opts);
-  document.addEventListener('keydown',e=>{if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();end('skipped');}},{...opts,capture:true});
-  document.addEventListener('pointerdown',e=>{if(document.pointerLockElement&&e.button===0)end('skipped');},opts);
-  player.addEventListener('ended',()=>end('completed'),opts);
-  player.addEventListener('error',()=>end('unavailable'),opts);
-  player.addEventListener('timeupdate',tick,opts);
-  document.addEventListener('visibilitychange',()=>{lastAdvance=performance.now();if(document.hidden)player.pause();else begin();},opts);
-  record.done.then(()=>{
    if(ended)return;
-   if(record.failed||!record.url){end('unavailable');return;}
-   attached=true;lastAdvance=performance.now();lastValue=-1;player.src=record.url;tick();begin();
-  });
+   if(document.hidden||!resume.hidden){last=performance.now();return;}
+   const now=performance.now(),t=player.currentTime,b=player.buffered;
+   const tail=b.length?b.end(b.length-1):0;
+   if(t!==at||tail!==buffer){last=now;at=t;buffer=tail;}
+   const line=captions.findLast(([start])=>t>=start)?.[1]??'';
+   if(t>0&&subtitle.textContent!==line)subtitle.textContent=line;
+   note.hidden=now-last<1500;
+   if(!note.hidden){note.textContent=t>0?'正在缓冲，可按空格跳过':'正在准备序章，可按空格跳过';}
+   if(now-last>22000)finish('unavailable');
+  }
+  const watch=setInterval(tick,220);stop=finish;
+  player.addEventListener('timeupdate',tick,opts);
+  player.addEventListener('ended',()=>finish('completed'),opts);
+  player.addEventListener('error',()=>finish('unavailable'),opts);
+  resume.addEventListener('click',begin,opts);skip.addEventListener('click',()=>finish('skipped'),opts);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){player.pause();last=performance.now();}else if(resume.hidden)begin();},opts);
+  window.addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish('skipped');}},{...opts,capture:true});
+  if(player.error){finish('unavailable');return;}
+  begin();
  });
 }
 

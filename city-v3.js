@@ -54,6 +54,33 @@ export async function buildCity(scene){
   function subtract(parts,lo,hi){
    return parts.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,Math.min(b,lo)],[Math.max(a,hi),b]].filter(([u,v])=>v-u>.08));
   }
+  // Build the union of road surfaces. Perpendicular streets used to draw two
+  // tops at exactly the same height across every junction.
+  const laid=[];
+  function pave(x,z,width,depth){
+   const rect=[x-width/2,z-depth/2,x+width/2,z+depth/2];
+   let free=[rect];
+   for(const b of laid){
+    const next=[];
+    for(const a of free){
+     const l=Math.max(a[0],b[0]),n=Math.max(a[1],b[1]),r=Math.min(a[2],b[2]),s=Math.min(a[3],b[3]);
+     if(l>=r||n>=s){next.push(a);continue;}
+     if(a[0]<l)next.push([a[0],a[1],l,a[3]]);
+     if(r<a[2])next.push([r,a[1],a[2],a[3]]);
+     if(a[1]<n)next.push([l,a[1],r,n]);
+     if(s<a[3])next.push([l,s,r,a[3]]);
+    }
+    free=next;
+    if(!free.length)return;
+   }
+   for(const [left,near,right,far] of free){
+    const w=right-left,d=far-near,cx=(left+right)/2,cz=(near+far)/2;
+    if(w<.00001||d<.00001)continue;
+    const surface=box(staticRoot,cx,.035,cz,w,.10,d,'pave');
+    surface.userData.groundBlock=[cx,.035,cz,w,.10,d];
+   }
+   laid.push(rect);
+  }
   for(const r of roads){
    const vertical=r.d>r.w,axis=vertical?'z':'x',cross=vertical?'x':'z',len=vertical?'d':'w',width=vertical?'w':'d';
    let span=[[r[axis]-r[len]/2,r[axis]+r[len]/2]];
@@ -82,7 +109,7 @@ export async function buildCity(scene){
     if(b-a<2.4)continue;
     const c=(a+b)/2;
     streetSegments.push({x:vertical?r.x:c,z:vertical?c:r.z,w:vertical?r.w:b-a,d:vertical?b-a:r.d,vertical});
-    box(staticRoot,vertical?r.x:c,.035,vertical?c:r.z,vertical?r.w:b-a,.10,vertical?b-a:r.d,'pave');
+    pave(vertical?r.x:c,vertical?c:r.z,vertical?r.w:b-a,vertical?b-a:r.d);
     for(const side of [-1,1]){
      const edge=r[cross]+side*(r[width]/2+.12);let kerb=[[a,b]];
      for(const other of roads)if(other!==r&&(other.d>other.w)!==vertical&&Math.abs(other[cross]-edge)<other[width]/2+.28)

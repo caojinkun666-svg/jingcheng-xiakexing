@@ -326,11 +326,54 @@ view.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&!equipment.attack()){if(firstPerson)actor.root.rotation.y=yaw+Math.PI;actor.punch();}
 });
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(firstPerson&&!overview)return;distance=T.MathUtils.clamp(distance+e.deltaY*.008,3.4,15);},{passive:false});
+const probePoint=new T.Vector3(),probeRay=new T.Vector3();
 function cameraSafe(from,to){
- to=city.qingyangCamera?.(from,to)??to;
- function clear(dest){const delta=dest.clone().sub(from),n=Math.ceil(delta.length()*4);for(let i=2;i<=n;i++){const p=from.clone().addScaledVector(delta,i/n);if(city.insidePalaceBase(p.x,p.y,p.z))return false;const legacy=contractPlan(p.x/1.3,p.z/1.3);p.x=legacy.x*1.3;p.z=legacy.z*1.3;if(city.collisions.some(b=>b.type!=='water'&&b.type!=='plot'&&p.y<(b.type==='prop'?2.2:b.type==='wall'?5:9)&&Math.abs(p.x-b.x)<b.w/2+.25&&Math.abs(p.z-b.z)<b.d/2+.25))return false;}return true;}
- if(clear(to))return to;let lo=0,hi=1;for(let i=0;i<6;i++){const t=(lo+hi)/2;if(clear(from.clone().lerp(to,t)))lo=t;else hi=t;}return from.clone().lerp(to,Math.max(.06,lo-.04));
+ const end=city.qingyangCamera?.(from,to)??to;
+ probeRay.subVectors(end,from);
+ const reach=probeRay.length();
+ if(reach<.001)return end;
+ probeRay.divideScalar(reach);
+ function blockedAt(distance){
+  const p=probePoint.copy(from).addScaledVector(probeRay,distance);
+  if(city.insidePalaceBase(p.x,p.y,p.z))return true;
+  const legacy=contractPlan(p.x/1.3,p.z/1.3);
+  for(const b of city.collisions){
+   if(b.type==='water'||b.type==='plot'||p.y>=(b.type==='prop'?2.2:b.type==='wall'?5:9))continue;
+   const x=b.offset?p.x-b.offset.x*1.3:legacy.x*1.3;
+   const z=b.offset?p.z-b.offset.z*1.3:legacy.z*1.3;
+   if(Math.abs(x-b.x)<b.w/2+.22&&Math.abs(z-b.z)<b.d/2+.22)return true;
+  }
+  return false;
  }
+ // March once at a fixed interval, then refine only the first occupied segment.
+ let clear=0;
+ for(let sample=.12;;sample+=.18){
+  const at=Math.min(sample,reach);
+  if(blockedAt(at)){
+   let hit=at;
+   for(let i=0;i<5;i++){
+    const mid=(clear+hit)/2;
+    if(blockedAt(mid))hit=mid;else clear=mid;
+   }
+   return from.clone().addScaledVector(probeRay,Math.max(.015,clear-.08));
+  }
+  if(at>=reach)return end;
+  clear=at;
+ }
+}
+const sunlightOffset=new T.Vector3(-40,90,30);
+const shadowRight=new T.Vector3(sunlightOffset.z,0,-sunlightOffset.x).normalize();
+const shadowUp=new T.Vector3().crossVectors(sunlightOffset,shadowRight).normalize();
+function followSun(position){
+ const target=sun.target.position.copy(position);
+ const texel=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x;
+ for(const axis of [shadowRight,shadowUp]){
+  const coordinate=position.dot(axis);
+  target.addScaledVector(axis,Math.round(coordinate/texel)*texel-coordinate);
+ }
+ sun.position.copy(target).add(sunlightOffset);
+ sun.target.updateMatrixWorld();
+}
 
 const guide=createQuestGuide(preferences);
 const clock=new T.Clock();camera.position.set(0,4,111);let hudTimer=0;
@@ -341,7 +384,7 @@ function renderPlayView(activeScene){
  else if(punch>0)renderPunch(actor,punch,activeScene,camera,renderer);
  else{
   const visible=actor.visual.visible;
-  if(eyeView)actor.visual.visible=false;
+  if(eyeView||(!overview&&boomLength<.48))actor.visual.visible=false;
   try{renderer.render(activeScene,camera);}finally{actor.visual.visible=visible;}
  }
  if(warmRequest){lastWarmedActor=actor.root;const {resolve}=warmRequest;warmRequest=null;resolve();}
@@ -444,7 +487,9 @@ if(equipment.inForm&&(modal()||overview||entering||sitting||mount?.active))equip
  const teaDistance=Math.max(Math.abs(player.position.x-expandWorld(-91,-37.7).x)-6,Math.abs(player.position.z-expandWorld(-91,-37.7).z)-3.6);
  const boomGoal=Math.min(allowed,T.MathUtils.lerp(2.5,offset.length(),T.MathUtils.smoothstep(teaDistance,0,3)));
  boomLength=snapCamera?boomGoal:Math.min(allowed,T.MathUtils.damp(boomLength,boomGoal,9,dt));dest=target.clone().addScaledVector(offset.normalize(),boomLength);
- scene.fog.near=180;scene.fog.far=550;}if(overview)camera.position.lerp(dest,1-Math.exp(-dt*8));else camera.position.copy(dest);snapCamera=false;camera.lookAt(overview?new T.Vector3(0,0,-4):target);sun.position.copy(player.position).add(new T.Vector3(-40,90,30));sun.target.position.copy(player.position);sun.target.updateMatrixWorld();
+ scene.fog.near=180;scene.fog.far=550;}if(overview)camera.position.lerp(dest,1-Math.exp(-dt*8));else camera.position.copy(dest);snapCamera=false;camera.lookAt(overview?new T.Vector3(0,0,-4):target);followSun(player.position);
+ const nearClip=((firstPerson&&!overview)||room||(!overview&&boomLength<1)) ? .08 : .24;
+ if(camera.near!==nearClip){camera.near=nearClip;camera.updateProjectionMatrix();}
  camera.updateMatrixWorld();
  health.update({time:elapsed,world:room?.scene??scene,space:walk,
   player:player.position,camera,parkedHorse:mount?.blocksFoot,canShow:!entering&&!overview&&!modal(),
