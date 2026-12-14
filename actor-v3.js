@@ -22,7 +22,7 @@ function shoeSamples(meshes,left,right,height){
  return bySide;
 }
 
-export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundAt=()=>.08,carry=false,frontYaw=null,authored=false,stairFooting=false,animations=null,walkStyle=null,gaits=null,walkSeed=0,onFootfall=()=>{},onStrike=()=>{},onContact=()=>false}={}){
+export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundAt=()=>.08,carry=false,frontYaw=null,authored=false,animations=null,walkStyle=null,gaits=null,walkSeed=0,onFootfall=()=>{},onStrike=()=>{},onContact=()=>false}={}){
  if(!sources.has(url))sources.set(url,new GLTFLoader().loadAsync(url).catch(error=>{sources.delete(url);throw error;}));const data=await sources.get(url),root=new T.Group(),visual=new T.Group(),model=clone(data.scene);root.add(visual);visual.add(model);scene.add(root);model.updateMatrixWorld(true);
  let bounds=sourceBounds.get(data);
  if(!bounds){bounds=new T.Box3().setFromObject(model);sourceBounds.set(data,bounds);}
@@ -175,16 +175,22 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
   const runDistance=runStrideLengths(gaits?.Run)*legLength;
   let running=0,upperBlend=0,seatedPose=null;
   const vertex=new T.Vector3(),strideDirection=new T.Vector3(0,0,-1),previousXZ=new T.Vector3();
-  let bodyFloor=null;
-  const legPose=[];
-  // The guardsman's long rigid boots can reach a riser before the ankle does.
+  let bodyFloor=null,onSteps=false;
+  // Keep procedural offsets out of the mixer's next sample and out of sitting/riding.
+  const poseOffsets=[];
+  function restoreOffsets(){
+   for(const [b,q] of poseOffsets)b.quaternion.copy(q);
+   poseOffsets.length=0;
+  }
+  // The toe and heel can reach a different tread before the ankle does.
   const boots={};
-  if(stairFooting)for(const side of ['L','R']){
+  for(const side of ['L','R']){
    boots[side]={heel:new T.Vector3(),toe:new T.Vector3(),low:new T.Vector3(),previous:new T.Vector3(),lift:0,tracked:false};
   }
   function resetSupport(){
-   for(const [b,q] of legPose)b.quaternion.copy(q);legPose.length=0;
-   bodyFloor=null;previousXZ.copy(root.position);
+   restoreOffsets();
+   airHeight=0;
+   bodyFloor=null;onSteps=false;previousXZ.copy(root.position);
    for(const boot of Object.values(boots)){boot.tracked=false;boot.lift=0;}
   }
   function supportAlongPath(dt,speed,base){
@@ -193,14 +199,18 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    previousXZ.copy(root.position);
    if(bodyFloor===null){bodyFloor=base;return base;}
    let sum=0,weight=0;
+   if(speed>.04)onSteps=false;
    // Average reachable treads fore and aft. A small lead offsets the response delay while climbing.
    const lead=Math.min(.20,speed/16),span=Math.min(1,speed/.65);
    for(let i=-3;i<=3;i++){
     const offset=span*(lead+i*.16),h=groundAt(root.position.x+strideDirection.x*offset,root.position.z+strideDirection.z*offset);
+    if(Math.abs(h-base)>.015)onSteps=true;
     const w=4-Math.abs(i);
     if(Math.abs(h-base)<.47){sum+=h*w;weight+=w;}
    }
    bodyFloor=T.MathUtils.damp(bodyFloor,weight?sum/weight:base,16,dt);
+   // Keep sampling through a turn even if the new heading has just missed the riser.
+   if(Math.abs(bodyFloor-base)>.001)onSteps=true;
    return bodyFloor;
   }
   // Solve only the vertical terrain offset. Preserve each authored knee plane, swing and ankle orientation.
@@ -210,17 +220,16 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    const footQ=leg.foot.getWorldQuaternion(new T.Quaternion()),dir=foot.clone().sub(hip);dir.y+=lift;
    const distance=T.MathUtils.clamp(dir.length(),Math.abs(leg.l1-leg.l2)+.002,leg.l1+leg.l2-.002);dir.normalize();
    const pole=knee.clone().sub(hip);
-   if(stairFooting){
-    const original=foot.clone().sub(hip).normalize();
-    pole.addScaledVector(original,-pole.dot(original));
-    const forward=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
-    forward.addScaledVector(dir,-forward.dot(dir)).normalize();
-    if(pole.dot(forward)<.018)pole.addScaledVector(forward,.018-pole.dot(forward));
-   }
+   // The knee must stay in front of the hip even when the leg was almost straight.
+   const original=foot.clone().sub(hip).normalize();
+   pole.addScaledVector(original,-pole.dot(original));
+   const forward=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
+   forward.addScaledVector(dir,-forward.dot(dir)).normalize();
+   if(pole.dot(forward)<.018)pole.addScaledVector(forward,.018-pole.dot(forward));
    pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<.000001)return;pole.normalize();
    const along=(leg.l1**2-leg.l2**2+distance**2)/(2*distance);
    const joint=hip.clone().addScaledVector(dir,along).addScaledVector(pole,Math.sqrt(Math.max(0,leg.l1**2-along**2)));
-   for(const b of [leg.hip,leg.knee,leg.foot])legPose.push([b,b.quaternion.clone()]);
+   for(const b of [leg.hip,leg.knee,leg.foot])poseOffsets.push([b,b.quaternion.clone()]);
    rotateSegment(leg.hip,knee.sub(hip),joint.clone().sub(hip));
    rotateSegment(leg.knee,leg.foot.getWorldPosition(new T.Vector3()).sub(joint),hip.addScaledVector(dir,distance).sub(joint));
    setWorldQ(leg.foot,footQ);
@@ -243,15 +252,65 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
     lift=Math.max(lift,T.MathUtils.lerp(contact,leading,1-t*.74));
    }
    lift=T.MathUtils.clamp(lift,-.25,.38);
-   boot.lift=T.MathUtils.damp(boot.lift,lift,lift>boot.lift?38:20,dt);
+   const eased=T.MathUtils.damp(boot.lift,lift,lift>boot.lift?38:20,dt);
+   if(onSteps){
+    // Test a narrow footprint too. Diagonal steps may touch just the inside edge
+    // between two of the sampled vertices on the front or back of the shoe.
+    const x=toe.x-heel.x,z=toe.z-heel.z,len=Math.hypot(x,z);
+    if(len>.04){
+     const fx=x/len,fz=z/len;
+     for(let k=0;k<=4;k++){
+      const along=(len+.056)*k/4-.024;
+      const y=T.MathUtils.lerp(heel.y,toe.y,k/4);
+      for(const side of [-.052,0,.052]){
+       const h=groundAt(heel.x+fx*along+fz*side,heel.z+fz*along-fx*side);
+       if(Math.abs(h-base)<.46)boot.required=Math.max(boot.required,h-y-.008);
+      }
+     }
+    }
+   }
+   boot.lift=Math.max(eased,Math.min(.38,boot.required-correction));
    return boot.lift;
+  }
+  let lead='L',flightTime=0;
+  function jumpPose(weight,strikeWeight){
+   // Match directions in actor space, since the three rigs have different bone axes.
+   const turn=(name,angle)=>{
+    const b=bones[name]?.bone;
+    if(!b)return;
+    poseOffsets.push([b,b.quaternion.clone()]);bend(name,angle*weight);
+   };
+   const aim=(b,child,x,y,z,w=weight)=>{
+    if(!b||!child||w<=0)return;
+    poseOffsets.push([b,b.quaternion.clone()]);aimBone(b,child,x,y,z,w);
+   };
+   const descent=T.MathUtils.smoothstep(flightTime,.27,.66);
+   const stride=running*blend;
+   turn('Spine01',.084*(1-stride)*(1-strikeWeight));
+   turn('B_skirt_01',.22*(1-stride)+.12*descent);
+   turn('F_ribbon1_01',-.42*(1-.5*stride));
+   turn('Hair_Upper',.16*(1-stride)*descent);
+   for(const id of ['L','R']){
+    const leg=legs[id],sign=Math.sign(leg.restHip.x-rideHipOffset.x),front=id===lead;
+    const lift=front?.73+.12*stride-.27*descent:.12-.21*stride;
+    aim(leg.hip,leg.knee,sign*.06,-Math.sqrt(1-lift*lift),lift);
+    aim(leg.knee,leg.foot,0,-1,front?-.46+.27*descent:-1.1+.63*descent);
+    aim(leg.foot,bones[id+'_ToeBase']?.bone,sign*.07,front?-.38:-.91,1);
+    const upper=bones[id+'_Upperarm']?.bone,lower=bones[id+'_Forearm']?.bone;
+    const arms=weight*(1-strikeWeight);
+    aim(upper,lower,sign*(.32+.12*descent),-.78,front?-.54:.54-.29*descent,arms);
+    aim(lower,bones[id+'_Hand']?.bone,sign*.025,front?-.84:.34-.66*descent,front?.47:1,arms);
+   }
   }
   function animate(dt,speed,time,jump=0){
    if(seatedPose){
     for(const [bone,q] of seatedPose)bone.quaternion.copy(q);
     seatedPose=null;
    }
-   for(const [b,q] of legPose)b.quaternion.copy(q);legPose.length=0;
+   restoreOffsets();
+   if(jump>0&&!airHeight)lead=phase>=.10&&phase<.60?'R':'L';
+   flightTime=jump>0?flightTime+dt:0;
+   const airborne=T.MathUtils.smoothstep(jump,0,.68);
    lastSpeed=speed;airHeight=jump;
    blend=T.MathUtils.damp(blend,speed>.04?1:0,16,dt);
    // Let a run settle into the idle pose directly. Passing through the walk
@@ -260,10 +319,10 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    upperBlend=T.MathUtils.clamp(upperBlend+dt*(moving?6.25:-4.6),0,1);
    if(moving)running=T.MathUtils.damp(running,T.MathUtils.smoothstep(speed,walkSpeed,runSpeed),16,dt);
    else if(!upperBlend)running=0;
-   setRidingCloth(0,0,blend*running);
+   setRidingCloth(0,0,Math.max(blend*running,airborne*.78));
    // Sample both native clips at the same normalized phase during transitions.
    const oldPhase=phase;
-   if(moving)phase=(phase+dt*speed/T.MathUtils.lerp(walkDistance,runDistance,running))%1;
+   if(moving)phase=(phase+dt*speed*(1-airborne)/T.MathUtils.lerp(walkDistance,runDistance,running))%1;
    if(speed>.14&&jump<=.001){
     const travelled=(phase-oldPhase+1)%1;
     for(const [offset,side] of [[.50,1],[0,-1]]){
@@ -286,19 +345,22 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    const base=groundAt(root.position.x,root.position.z),support=supportAlongPath(dt,speed,base);
    root.position.y=base+jump+.01;
    visual.position.y=support-base;root.updateMatrixWorld(true);
-   const ankleFloor={L:[],R:[]},soleMin={L:Infinity,R:Infinity};
+   if(airborne>0)jumpPose(airborne,strikeWeight);
+   const soleMin={L:Infinity,R:Infinity};
    // Measure the clip against a level floor first. A toe crossing a step must only lift its own leg.
-   if(stairFooting){
-    for(const boot of Object.values(boots)){boot.front=-Infinity;boot.rear=Infinity;}
-   }
-   const forward=stairFooting?new T.Vector3(0,0,1).applyQuaternion(root.quaternion):null;
+   for(const boot of Object.values(boots)){boot.front=boot.required=-Infinity;boot.rear=Infinity;}
+   const forward=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
    for(const {m,i,side} of soles){
     m.localToWorld(m.getVertexPosition(i,vertex));
-    if(stairFooting){
-     const boot=boots[side],along=vertex.dot(forward);
-     if(along>boot.front){boot.toe.copy(vertex);boot.front=along;}
-     if(along<boot.rear){boot.heel.copy(vertex);boot.rear=along;}
-     if(vertex.y<soleMin[side])boot.low.copy(vertex);
+    const boot=boots[side],along=vertex.dot(forward);
+    if(along>boot.front){boot.toe.copy(vertex);boot.front=along;}
+    if(along<boot.rear){boot.heel.copy(vertex);boot.rear=along;}
+    if(vertex.y<soleMin[side])boot.low.copy(vertex);
+    // At a corner the inside edge of the sole can be on a higher tread while
+    // both ends overhang the stairwell. Ignore surfaces on a different floor.
+    if(onSteps&&jump<=.015){
+     const tread=groundAt(vertex.x,vertex.z);
+     if(Math.abs(tread-base)<.46)boot.required=Math.max(boot.required,tread-vertex.y);
     }
     soleMin[side]=Math.min(soleMin[side],vertex.y);
    }
@@ -308,20 +370,11 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    minClearance=Infinity;
    for(const side of ['L','R']){
     const leg=legs[side];if(!leg)continue;
-    if(stairFooting&&Number.isFinite(soleMin[side])){
-     const boot=boots[side];
-     if(jump>.015){boot.lift=0;boot.tracked=false;}
-     else fitFoot(leg,followTread(boot,dt,base,support));
-     minClearance=Math.min(minClearance,soleMin[side]+correction+boot.lift-support);
-     continue;
-    }
-    for(const bone of [leg.foot,bones[side+'_ToeBase'].bone]){
-     const p=bone.getWorldPosition(vertex),floor=groundAt(p.x,p.z);
-     if(Math.abs(floor-base)<.46)ankleFloor[side].push(floor);
-    }
-    const floor=ankleFloor[side].length?Math.max(...ankleFloor[side]):base;
-    fitFoot(leg,T.MathUtils.clamp(floor-support,-.23,.35));
-    minClearance=Math.min(minClearance,soleMin[side]+correction-support);
+    if(!Number.isFinite(soleMin[side]))continue;
+    const boot=boots[side];
+    if(jump>.015){boot.lift=0;boot.tracked=false;}
+    else fitFoot(leg,followTread(boot,dt,base,support));
+    minClearance=Math.min(minClearance,soleMin[side]+correction+boot.lift-support);
    }
    root.updateMatrixWorld(true);
    sampleContact();
@@ -393,7 +446,7 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    root.updateMatrixWorld(true);
   }
   return {root,visual,model,bones,rigged,eyeHeight:height*.925,soleHeights:{L:legs.L.soleOffset,R:legs.R.soleOffset},rideHipOffset,ridePose,resetSupport,walkSpeed,runSpeed,punch,cancelPunch,punchSide:()=>strike?.getClip().name==='Punch_L'?'L':'R',punchWeight:()=>strike ? Math.min(1,strike.getEffectiveWeight()+(previousStrike?.getEffectiveWeight()??0)) : 0,update:animate,sit:seatPose,getState:()=>({
-   clip:strike?.getClip().name??(blend<.02?'Idle':running>.5?'Run':'Walk'),phase,blend,speed:lastSpeed,
+   clip:strike?.getClip().name??(airHeight>0?'Jump':blend<.02?'Idle':running>.5?'Run':'Walk'),phase,blend,speed:lastSpeed,
    walkWeight:walk.getEffectiveWeight(),runWeight:run.getEffectiveWeight(),
    minClearance,airHeight,bodyY:visual.position.y,boneCount:Object.keys(bones).length,
    thigh:bones.L_Thigh.bone.quaternion.toArray(),worldForward:worldForward()

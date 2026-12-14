@@ -19,7 +19,7 @@ const charts=[
 const within=(p,x,z)=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.h/2;
 const project=(p,x,z)=>({u:(x-p.x)/p.w+.5,v:(z-p.z)/p.h+.5});
 const unproject=(p,u,v)=>({x:p.x+(u-.5)*p.w,z:p.z+(v-.5)*p.h});
-export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,getQuestTarget,isAccepted,getQuestAddress,teleport,toast}){
+export function createMaps({city,getRoom,getPortal,leaveRoom,portals,getPlayer,getNPCs,getQuestTarget,isAccepted,getQuestAddress,teleport,toast}){
  const mini=document.querySelector('#minicanvas'),big=document.querySelector('#bigcanvas'),dialog=document.querySelector('#map');
  const pin=new Image();pin.src='assets/quest-pin141.webp';
  const calm=matchMedia('(prefers-reduced-motion: reduce)');
@@ -104,7 +104,14 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
   const safe=safeLocation(x,z);if(!safe)return false;
   if(getRoom())leaveRoom();teleport(safe.x,safe.z);return true;
  }
- entry.onclick=()=>{const portal=portals.find(q=>q.name===selected.name);if(portal&&goOutside(...portal.back)){dialog.close();toast('已到'+selected.outside+'门前');}};
+ function toEntrance(p){
+  // Multiple Tianji towers share a floor plan. Preserve the actual entrance.
+  const here=getPortal();
+  const portal=here?.name===p.name?here:portals.find(q=>q.name===p.name);
+  if(!portal||!goOutside(...portal.back)){toast('附近没有安全的室外落点');return;}
+  dialog.close();toast('已到'+p.name+'的室外入口');
+ }
+ entry.onclick=()=>toEntrance(selected);
  for(const p of plan.values()){
   const opt=document.createElement('option');opt.value=p.key;opt.textContent=p.name;picker.append(opt);
  }
@@ -136,11 +143,8 @@ export function createMaps({city,getRoom,leaveRoom,portals,getPlayer,getNPCs,get
  big.onclick=e=>{
   if(suppressClick){suppressClick=false;return;}
   const rect=big.getBoundingClientRect(),p=selected,{x,z}=unproject(view,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
-  if(p.door){
-   const portal=portals.find(q=>q.name===p.name);
-   if(!portal||!goOutside(...portal.back)){toast('附近没有安全的室外落点');return;}
-   dialog.close();toast('已到'+p.name+'的室外入口');return;
-  }else if(!goOutside(x,z)){toast('请点选道路或空地。');return;}
+  if(p.door){toEntrance(p);return;}
+  if(!goOutside(x,z)){toast('请点选道路或空地。');return;}
   dialog.close();toast('已到所选位置。');
  };
  function draw(canvas,large){

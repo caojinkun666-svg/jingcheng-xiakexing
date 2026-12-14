@@ -165,7 +165,7 @@ export function createStory({getNPCs,onComplete,onReward=()=>{},toast,onLine=()=
    const last=state.foodReserve;
    state.foodReserve=Math.max(0,last-dt);
    if(state.foodReserve===0){
-     const loss=collapse(state);save();onCollapse();
+     const loss=collapse(state);onCollapse();save();
      toast('街坊送你回了南门。损失 '+loss.cash+' 文、名声 '+loss.rep+'、历练 '+loss.xp+'。饱食度恢复至 40。');
      return;
    }
@@ -299,12 +299,13 @@ export function createStory({getNPCs,onComplete,onReward=()=>{},toast,onLine=()=
  $('talk').addEventListener('close',()=>{speaker=null;clearTimeout(inspectTimer);$('talk-action').disabled=false;});
  setupSavePanel({
    clearMovement,
-   snapshot(){const place=capturePlace();return place?{...state,tracking:tracking?.id||null,place}:null;},
+   snapshot(){const place=capturePlace({manual:true});return place?{...state,tracking:tracking?.id||null,place}:null;},
    remember(place){state.place=place;persist();},
    title:s=>beats[s.node]?.title||(s.node==='end'?'京城有家':''),
    async restore(saved){
-     if(!await restorePlace(saved.place))return false;
-     state=restoreCampaign(saved);tracking=errands.find(j=>j.id===saved.tracking)||null;
+     const restored=restoreCampaign(saved);
+     if(!await restorePlace(saved.place,{manual:true}))return false;
+     state=restored;tracking=errands.find(j=>j.id===saved.tracking)||null;
      save();toast('已读取手动存档');return true;
    }
  });

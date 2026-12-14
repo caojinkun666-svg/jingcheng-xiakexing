@@ -4,6 +4,7 @@ export function setupSavePanel({snapshot,remember,restore,title,clearMovement}){
  const panel=document.getElementById('save-panel'),list=document.getElementById('save-records');
  const feedback=document.getElementById('save-feedback'),create=document.getElementById('new-record');
  const close=panel.querySelector('form button'),world=document.getElementById('world');
+ const characters=new Map(Array.from(document.querySelectorAll('button[data-skin]'),b=>[b.dataset.skin,b.textContent.trim()]));
  let busy=false;
  panel.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
  function draw(){
@@ -15,15 +16,17 @@ export function setupSavePanel({snapshot,remember,restore,title,clearMovement}){
      try{
        const value=JSON.parse(localStorage.getItem(key));
        const record=key===legacyKey?{state:value,time:0}:value;
-       if(record?.state?.place&&title(record.state))rows.push({key,...record});
+       if(!record?.state?.place||!title(record.state))continue;
+       const time=Number.isFinite(record.time)&&Number.isFinite(new Date(record.time).getTime())?record.time:0;
+       rows.push({...record,key,time});
      }catch{}
    }
    rows.sort((a,b)=>b.time-a.time||b.key.localeCompare(a.key));
    for(const [index,row] of rows.entries()){
      const li=document.createElement('li'),body=document.createElement('div'),heading=document.createElement('strong'),info=document.createElement('small');
-     heading.textContent=row.time?'存档 '+(rows.length-index)+'　'+stamp.format(row.time):'旧版手动存档';
-     info.textContent=[row.area||row.state.place.room||'京城街区',title(row.state),row.state.cash+' 文',
-       ({deer:'灵鹿',fox:'狐狸'})[row.state.pet]||'未携带灵宠'].join(' · ');
+     heading.textContent=row.key===legacyKey?'旧版手动存档':'存档 '+(rows.length-index)+'　'+(row.time?stamp.format(row.time):'时间未知');
+     info.textContent=[characters.get(row.state.place.skin),row.area||row.state.place.room||'京城街区',title(row.state),row.state.cash+' 文',
+       ({deer:'灵鹿',fox:'狐狸'})[row.state.pet]||'未携带灵宠'].filter(Boolean).join(' · ');
      body.append(heading,info);const button=document.createElement('button');
      button.type='button';button.textContent='读取';button.setAttribute('aria-label','读取 '+heading.textContent+' '+info.textContent);
      button.onclick=async()=>{

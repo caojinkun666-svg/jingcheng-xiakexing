@@ -2,7 +2,7 @@ import {fitCampFences} from './barricades.js';
 import {cityMouse,indoorView} from './play-controls.js';
 import {streetImpacts} from './street-impact.js';
 import {markDoors} from './door-beacons.js?v=155';
-import {outdoorLanding} from './street-navigation.js?v=155';
+import {outdoorLanding,walkSegment} from './street-navigation.js?v=155';
 import {setupActivities} from './activities.js?v=155';
 import {createNpcChat} from './npc-chat.js?v=145';
 import {createQuestGuide} from './quest-guide.js?v=155';
@@ -105,15 +105,44 @@ function contact(from,to,side,reach,kind){
 const equipment=createEquipment({getActor:()=>actor,groundAt:(x,z,from)=>(room??city).groundAt(x,z,from),contact,swing:sound.weapon,clearKeys:()=>keys.clear()});
 const freight=createEscortCargo(scene);
 const companions=createCompanions(id=>story?.setPet(id),toast,()=>keys.clear());
-function teleport(x,z,from){if(!actor)return;health.clearFocus();freight.reset();companions.reset();equipment.cancel();sound.travel();mount?.cancel();actor.cancelPunch();sitting=null;jumpHeight=0;jumpVelocity=0;playerFloor=(room??city).groundAt(x,z,from);cameraFloor=playerFloor;cameraRise=0;snapCamera=true;actor.root.position.set(x,playerFloor,z);currentSpeed=0;actualSpeed=0;overview=false;keys.clear();actor.resetSupport();actor.update(.016,0,elapsed);}
-function capturePlace(){
+// A save can be made in the saddle. Only check horses after cancelling the ride,
+// when the horse is once again part of the on-foot collision set.
+function landingOnFoot(walk,x,z,from){
+ const origin={x,z,y:walk.groundAt(x,z,from)};
+ if(!mount?.blocksFoot(x,z,origin.y))return origin;
+ const people=room?.fairResidents??npcSystem;
+ for(const radius of [.85,1.25,1.7,2.3]){
+  for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,dx=radius*Math.cos(a),dz=radius*Math.sin(a);
+   const p=walkSegment(walk,origin,x+dx,z+dz);
+   if(!p||room?.atExit(p)||mount.blocksFoot(p.x,p.z,p.y))continue;
+   if(people?.blocksMove?.(p.x,p.z,p.x,p.z,p.y,.32,1.82))continue;
+   return p;
+  }
+ }
+ return origin;
+}
+function teleport(x,z,from){
+ if(!actor)return;
+ health.clearFocus();freight.reset();companions.reset();equipment.cancel();sound.travel();mount?.cancel();actor.cancelPunch();
+ sitting=null;near=nearNPC=nearSeat=doorHere=null;jumpHeight=0;jumpVelocity=0;
+ const p=landingOnFoot(room??city,x,z,from);
+ playerFloor=cameraFloor=p.y;cameraRise=0;snapCamera=true;actor.root.position.set(p.x,p.y,p.z);
+ currentSpeed=actualSpeed=0;overview=false;keys.clear();actor.resetSupport();actor.update(.016,0,elapsed);
+}
+function capturePlace({manual=false}={}){
  if(!window.gameDebug?.npcsLoaded||entering||document.body.classList.contains('at-title'))return null;
  const point=sitting?.from??actor.root.position;
- return {room:currentPortal?.name??null,door:currentPortal?.back??null,
-   x:point.x,z:point.z,floor:playerFloor,yaw,pitch,facing:actor.root.rotation.y};
+ const place={room:currentPortal?.name??null,door:currentPortal?.back??null,
+   x:point.x,z:point.z,floor:sitting?.floor??playerFloor,yaw,pitch,facing:actor.root.rotation.y};
+ if(manual){
+  place.skin=cycleCharacter.current();
+  if(!place.skin)return null;
+ }
+ return place;
 }
-async function restorePlace(place){
- if(!place||![place.x,place.z,place.floor,place.yaw,place.pitch,place.facing].every(Number.isFinite))return false;
+async function restorePlace(place,{manual=false}={}){
+ if(entering||!place||![place.x,place.z,place.floor,place.yaw,place.pitch,place.facing].every(Number.isFinite))return false;
  if(place.room==='青羊宫内厅'){
   const gate=city.venues.find(v=>v.name==='青羊宫')?.entry;
   if(!gate)return false;
@@ -122,15 +151,23 @@ async function restorePlace(place){
  const entrances=place.room?portals.filter(p=>p.name===place.room):[];
  const target=entrances.length===1?entrances[0]:entrances.find(p=>p.back[0]===place.door?.[0]&&p.back[1]===place.door?.[1]);
  if(place.room&&!target)return false;
- if(target&&currentPortal!==target){await enterInterior(target);if(currentPortal!==target)return false;}
- if(!target&&room)leaveInterior(true);
- let x=place.x,z=place.z;
- if(!place.room&&city.blocked(x,z,0,place.floor)){
+ let {x,z,floor}=place;
+ if(target){
+  const inside=await prepareInterior(target);
+  const y=inside.groundAt(x,z,floor);
+  if(!Number.isFinite(y)||Math.abs(y-floor)>.45||inside.blocked(x,z,0,y)||inside.atExit({x,y,z})){
+   [x,z]=target.arrival;floor=0;
+  }
+ }else if(city.blocked(x,z,0,floor)){
   const safe=outdoorLanding(city,x,z)??outdoorLanding(city,0,133.9);
   if(!safe)return false;
-  x=safe.x;z=safe.z;
+  x=safe.x;z=safe.z;floor=city.groundAt(x,z);
  }
- teleport(x,z,place.floor);
+ // Opening from the title screen must respect the character selected there.
+ if(manual&&place.skin&&!await cycleCharacter.select(place.skin))return false;
+ if(target&&currentPortal!==target){await enterInterior(target);if(currentPortal!==target)return false;}
+ if(!target&&room)leaveInterior(true);
+ teleport(x,z,floor);
  yaw=place.yaw;pitch=place.pitch;actor.root.rotation.y=place.facing;
  return true;
 }
@@ -225,7 +262,7 @@ async function initialise(){try{const cityRoot=new T.Group();scene.add(cityRoot)
   toast(message);summon.blur();
  };
  window.prepareArrivalActor=cycleCharacter.prepare;window.dispatchEvent(new Event('arrival-actors-ready'));
- maps=createMaps({city,getRoom:()=>room,leaveRoom:leaveInterior,portals,getPlayer:()=>actor.root,getNPCs:()=>npcSystem.npcs,getQuestTarget:()=>story.guideTarget||story.target,isAccepted:()=>!!story.guideTarget,getQuestAddress:id=>addresses[id],teleport,toast});
+ maps=createMaps({city,getRoom:()=>room,getPortal:()=>currentPortal,leaveRoom:leaveInterior,portals,getPlayer:()=>actor.root,getNPCs:()=>npcSystem.npcs,getQuestTarget:()=>story.guideTarget||story.target,isAccepted:()=>!!story.guideTarget,getQuestAddress:id=>addresses[id],teleport,toast});
  window.gameDebug={modelReady:true,npcsLoaded:false,mount:mount.state,horses:mount.list,gateSizes:city.gateSizes,gateSegments:city.gateSegments.length,jumpState:()=>({height:jumpHeight,velocity:jumpVelocity}),seats:city.seats,isSitting:()=>Boolean(sitting),venues:city.venues.map(v=>({name:v.name,x:v.entry.x,z:v.entry.z})),teleport,getPosition:()=>actor.root.position.toArray(),blocked:city.blocked,groundAt:city.groundAt,animation:()=>actor.getState(),getMotion:()=>({speed:actualSpeed,facing:actor.root.rotation.y}),buildingCount:city.buildingCount,renderStats:()=>renderer.info.render,cameraTrace:()=>({yaw,y:camera.position.y,aim:followAnchor.y,pitch:camera.rotation.x}),cameraDistance:()=>camera.position.distanceTo(actor.root.position),npcs:()=>npcSystem.npcs.map(n=>({id:n.id,name:n.name,rigged:n.actor.rigged,position:n.actor.root.position.toArray(),speed:n.actualSpeed||0,bones:Object.keys(n.actor.bones).length,state:n.actor.getState()})),story:()=>({stage:story.stage,target:story.target}),mapToWorld:maps.mapToWorld,worldToMap:maps.worldToMap,safeLocation:maps.safeLocation};
 
  reportOpening(74,'正在迎接京城街坊');
@@ -279,7 +316,7 @@ function interactWithHorse(){
 }
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
  if(document.body.classList.contains('at-title'))return;
- if($('#play-help').open&&['5','escape'].includes(k)){e.preventDefault();$('#play-help').open=false;mouse.capture();return;}
+ if($('#play-help').open&&['5','escape'].includes(k)){e.preventDefault();if(!e.repeat){$('#play-help').open=false;mouse.capture();}return;}
  if(k==='5'){
   if(!ready||entering||modal()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
   e.preventDefault();
@@ -292,11 +329,22 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   e.preventDefault();if($('#companions').open){$('#companions').close();mouse.capture();}else companions.open();
   return;
  }
- if($('#rank-panel').open||$('#save-panel').open||$('#companions').open||$('#food-shop').open||$('#activities').open||$('#game-settings').open||$('#street-log').open||$('#equipment').open)return;if($('#talk').open||$('#story-journal').open)return;if(entering||$('#weather-panel').open||$('#pack').open||$('#characters').open)return;if(room&&k==='g'&&nearNPC&&!modal()&&!sitting&&!mount?.active){keys.clear();story.talk(nearNPC);return;}if(room&&['g','r'].includes(k)){if(k==='r')leaveInterior(true);return;}if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='m'&&maps){if($('#map').open){$('#map').close();mouse.capture();}else{keys.clear();maps.open();}}if(modal())return;
+ if(entering)return;
+ if(k==='m'&&maps&&$('#map').open){
+  if(!e.repeat){$('#map').close();mouse.capture();}
+  return;
+ }
+ if(modal())return;
+ if(room&&k==='g'&&nearNPC&&!sitting&&!mount?.active){keys.clear();story.talk(nearNPC);return;}
+ if(room&&['g','r'].includes(k)){if(k==='r')leaveInterior(true);return;}
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(e.repeat)return;
+ if(k==='m'&&maps){keys.clear();maps.open();return;}
+ keys.add(k);
  if(k==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.('input,textarea,[contenteditable=true]')){
   if(ready&&npcSystem&&!overview&&!sitting&&!mount?.active&&jumpHeight<=.001&&jumpVelocity===0){const move=equipment.startForm();if(move){e.preventDefault();toast(move);}}return;
  }
- if(k==='3'&&cycleCharacter&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing){if(mount?.active||sitting||equipment.inForm){toast('请先下马、起身或收招，再更换角色');return;}keys.clear();void cycleCharacter().then(toast);return;}
+ if(k==='3'&&cycleCharacter&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing){if(mount?.active||sitting||equipment.inForm){toast('请先下马、起身或收招，再更换角色');return;}void cycleCharacter().then(toast);return;}
  if(k==='1'){$('#summon-mount').click();return;}if(k===' '&&mount?.active){mount.jump();return;}if(k==='f'&&nearNPC&&!sitting&&!mount?.active&&nearNPC.id===story?.target){keys.clear();story.talk(nearNPC);return;}if(k==='f'&&doorHere&&!room&&!mount?.active&&!sitting){void enterInterior(doorHere);return;}if(k==='f'&&interactWithHorse()){const before=mount.state().mode,msg=mount.toggle();if(mount.state().mode!==before)sound.tack();if(mount.active)actor.cancelPunch();if(msg)toast(msg);return;}if(mount?.active&&['g','f',' '].includes(k))return;if(k==='g'){if(near)showVenue();else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k==='f'){if(sitting){sitting.rising=true;}else if(nearSeat&&jumpHeight<=.001){actor.cancelPunch();sitting={seat:nearSeat,from:actor.root.position.clone(),yaw:actor.root.rotation.y,floor:playerFloor,t:0,weight:0,rising:false};keys.clear();currentSpeed=0;}else if(nearNPC){keys.clear();story.talk(nearNPC);}}if(k===' '&&ready&&!equipment.inForm&&!sitting&&jumpHeight<=.001){jumpVelocity=5.2;sound.jump();}if(k==='v'&&!e.ctrlKey&&!e.altKey&&!e.metaKey)toggleView();if(k==='r'&&ready){teleport(0,133.9);mount?.home();yaw=0;}});addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Control'){document.body.classList.remove('free-cursor');}});addEventListener('blur',()=>{keys.clear();if(equipment.inForm)equipment.cancel();});
 $('#talk').addEventListener('close',()=>{
  if(nearNPC)nearNPC.inConversation=false;

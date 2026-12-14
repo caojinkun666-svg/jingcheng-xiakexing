@@ -5,7 +5,7 @@ import {loadActor} from './actor-v3.js?v=137';
 const skins={
  hero:{name:'原主角'},
  white:{name:'江湖侠客',url:'assets/player-xkx137.glb?v=153',height:1.80},
- guard:{name:'城门士兵',url:'assets/player-guard119.glb',height:1.86,stairFooting:true}
+ guard:{name:'城门士兵',url:'assets/player-guard119.glb',height:1.86}
 };
 export function setupCharacters(actor,options,onChanged){
  const dialog=document.querySelector('#characters'),status=dialog.querySelector('[role=status]');
@@ -65,6 +65,7 @@ export function setupCharacters(actor,options,onChanged){
   await select(next);return status.textContent;
  };
  cycle.prepare=prepare;
+ cycle.current=()=>loading?null:active;
  cycle.preview=async id=>{await select(id,false);return active===id;};
  cycle.select=async id=>{
   if(!await cycle.preview(id))return false;
