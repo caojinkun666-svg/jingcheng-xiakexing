@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {shapePlayerGait,walkingRobe} from './player-gait.js?v=164';
+import {shapePlayerGait,walkingRobe,runStrideLengths} from './player-gait.js?v=165';
 import {residentWalk} from './resident-walk.js?v=44';
 import {clone} from './vendor/SkeletonUtils.js';
 const sources=new Map(),up=new T.Vector3(0,1,0),tau=Math.PI*2;
@@ -171,6 +171,8 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
   // Left/right stride lengths come from the original clips; cadence comes from the references.
   const walkSpeed=nativeWalkSpeed*walk.getClip().duration/(gaits?.Walk.period ?? 28/24);
   const runSpeed=nativeRunSpeed*run.getClip().duration/(gaits?.Run.period ?? 17/24);
+  const walkDistance=nativeWalkSpeed*walk.getClip().duration;
+  const runDistance=runStrideLengths(gaits?.Run)*legLength;
   let running=0,upperBlend=0,seatedPose=null;
   const vertex=new T.Vector3(),strideDirection=new T.Vector3(0,0,-1),previousXZ=new T.Vector3();
   let bodyFloor=null;
@@ -260,9 +262,8 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    else if(!upperBlend)running=0;
    setRidingCloth(0,0,blend*running);
    // Sample both native clips at the same normalized phase during transitions.
-   const duration=T.MathUtils.lerp(walk.getClip().duration,run.getClip().duration,running);
    const oldPhase=phase;
-   if(speed>.04)phase=(phase+dt*speed/(duration*T.MathUtils.lerp(nativeWalkSpeed,nativeRunSpeed,running)))%1;
+   if(moving)phase=(phase+dt*speed/T.MathUtils.lerp(walkDistance,runDistance,running))%1;
    if(speed>.14&&jump<=.001){
     const travelled=(phase-oldPhase+1)%1;
     for(const [offset,side] of [[.50,1],[0,-1]]){

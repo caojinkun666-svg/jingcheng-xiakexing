@@ -1,13 +1,35 @@
 import * as T from 'three';
 import {phyGaits} from './phy-gaits.js?v=137';
 
-// Side-view running poses from the reference: phase from foot contact, fore/aft
-// ankle offset and lift in leg lengths, and shoe pitch relative to standing.
-const runningStride = [
-  [0,     .35,  .005,   7], [.10,  .09, 0,  0], [.19, -.14, .015, -8],
-  [.29,  -.40,  .085, -32], [.37, -.59, .21, -46], [.46, -.68, .39, -40],
-  [.55,  -.60,  .49,  -30], [.65, -.37, .45, -23], [.75, -.01, .32, -13],
-  [.85,   .33,  .21,    0], [.92,  .46, .105,  9], [.96, .435, .042, 11]
+// Two steps per cycle. The red character covers more ground per second.
+// Both the mixer clock and the contact keys use this same distance.
+export function runStrideLengths(profile) {
+  return profile ? 3.75 : 3.23;
+}
+
+// Phase starts at left foot contact. During support, the foot moves backwards
+// exactly as far as the root advances. Then roll onto the toe, recover the
+// heel under the thigh and sweep the shoe back before the next landing.
+function runningStride(span) {
+  const plant = p => .296 - p * span;
+  return [
+    // phase, ankle Z / leg length, lift / leg length, shoe pitch
+    [0,    plant(0),    .004,   5], [.045, plant(.045), 0,  0],
+    [.115, plant(.115),    0,   0], [.16,  plant(.16), .006, -4],
+    [.205, plant(.205)+.034, .033, -17], [.25, -.47, .086, -36],
+    [.30, -.543, .156, -52], [.37, -.635, .291, -59], [.46, -.62, .456, -59],
+    [.54, -.47, .491, -53], [.62, -.235, .416, -44], [.71, .051, .30, -30],
+    [.79, .234, .129, -15], [.85, .317, .062,  0], [.92, .367, .028, 7],
+    [.96, .353, .011, 7]
+  ];
+}
+
+// Shoulder-to-elbow and elbow-to-wrist angles from vertical. Open the
+// elbow as it drives back, fold it on the upswing and pass close to the belt.
+const runningArms = [
+  [0, -56,  6], [.085, -44, 15], [.18, -21, 47], [.265, -4, 82],
+  [.365,  5, 108], [.43, 7, 117], [.50,  4, 112], [.605, -13, 82],
+  [.715,-34, 43], [.825,-52, 15], [.93,-59, 4]
 ];
 
 export const redHeroGaits = {
@@ -37,9 +59,9 @@ function strideValue(stride, phase, column) {
 // the original weapon, cloth and terrain poses without a second per-frame solver.
 export function shapePlayerGait(source, bones, profile) {
   const run = source.name === 'Run';
-  const capture = profile || bones.R_Finger2_0 ? phyGaits[source.name] : null;
+  const capture = !run && (profile || bones.R_Finger2_0) ? phyGaits.Walk : null;
   const solveStride = run || Boolean(capture);
-  const feet = capture ?? runningStride;
+  const feet = run ? runningStride(runStrideLengths(profile)) : capture;
   const contact = run ? .99 : .87; // Left heel contact in the imported loop.
   const times = [], keys = new Map();
   const rest = Object.values(bones).map(({bone}) =>
@@ -73,7 +95,7 @@ export function shapePlayerGait(source, bones, profile) {
   for (const side of solveStride ? ['L_', 'R_'] : []) {
     const hip = point(side+'Thigh'), knee = point(side+'Calf'), ankle = point(side+'Foot');
     const toes = point(side+'ToeBase').sub(ankle);
-    legs[side] = {upper:hip.distanceTo(knee), lower:knee.distanceTo(ankle),
+    legs[side] = {upper:hip.distanceTo(knee), lower:knee.distanceTo(ankle), restZ:hip.z,
       ankleY:ankle.y, toePitch:Math.atan2(toes.y,toes.z)};
   }
   const clothDown = new Map();
@@ -146,26 +168,36 @@ export function shapePlayerGait(source, bones, profile) {
       const cycle = (t - contact) * 2 * Math.PI;
       const swing = Math.cos(cycle), load = Math.sin(cycle * 2);
       const contactPhase=(t-contact+1)%1;
-      let lean = 6.8 + .6 * load;
+      let lean = 6.8 + .6 * load, hipCenter;
       if (solveStride) {
         const pelvis = bones[hipsName].bone;
-        const axisTorso = point(neckName).sub(point('Spine01'));
-        lean = (capture ? strideValue(capture,contactPhase,6) : 17) - Math.atan2(axisTorso.z, axisTorso.y) / rad;
+        // Measure the visible shoulder line from the hip centre. The base
+        // of the neck and the spine pivots differ substantially across rigs.
+        hipCenter = point('L_Thigh').lerp(point('R_Thigh'), .5);
+        if (run) {
+          const shoulders = point('L_Upperarm').lerp(point('R_Upperarm'), .5);
+          const torso = shoulders.clone().sub(hipCenter);
+          const lever = shoulders.sub(point('Spine01'));
+          const incline = 5.8 + .85 * Math.sin(2 * cycle + .66);
+          lean = (incline - Math.atan2(torso.z,torso.y) / rad) * torso.y / lever.y;
+        } else {
+          const axisTorso = point(neckName).sub(point('Spine01'));
+          lean = strideValue(capture,contactPhase,6) - Math.atan2(axisTorso.z, axisTorso.y) / rad;
+        }
         // Compress slightly after landing, then carry the hips forward over the
         // planted shoe. Replacing the vertical track avoids doubling the bounce.
         const leg = legs.L_, length = leg.upper + leg.lower;
-        const support = capture ? strideValue(capture,contactPhase,7) : .921 - .039*Math.cos(2*cycle-1.25);
-        const hipY = (point('L_Thigh').y + point('R_Thigh').y) / 2;
+        const support = run ? .941 - .037*Math.cos(2*cycle-1.52) : strideValue(capture,contactPhase,7);
         const center = pelvis.getWorldPosition(a);
-        center.y += leg.ankleY + length * support - hipY;
+        center.y += leg.ankleY + length * support - hipCenter.y;
         pelvis.position.copy(pelvis.parent.worldToLocal(center));
         pelvis.position.toArray(positions, positions.length);
       }
       // The hip turn already lives in the source clip. Let the chest lead
       // the opposite arm, then transfer weight to the supporting side.
-      const turnLead = Math.cos(cycle + .12);
+      const turnLead = Math.cos(cycle + (run ? .39 : .12));
       const twist = leftOut * ((run ? 7 : 5) * turnLead - (run ? 0 : 1.4) * Math.sin(cycle));
-      const tilt = -leftOut * ((run ? 2.1 : 1.8) * Math.sin(cycle + .34) + (run && capture ? 1.8 : 0));
+      const tilt = -leftOut * (run ? 2.1 : 1.8) * Math.sin(cycle + .34);
       const breath = (run ? .68 : .38) * Math.sin(2 * cycle - .16);
       turn('Spine01', lean * .82, twist * .44, tilt * .58);
       turn('Spine02', lean * .18 + breath, twist * .56, tilt * .42);
@@ -183,13 +215,16 @@ export function shapePlayerGait(source, bones, profile) {
         const follow = sign * Math.sin(cycle - .3);
         const lift = (run ? 2.3 : 1.3) * drive + .6 * load;
         turn(limb+'Clavicle', 0, -outward * (run ? 3.6 : 2) * drive, outward * lift);
-        const upper = run ? -21 + 35 * drive : -5 + 18.5 * drive;
-        const fore = run ? 64 + 41 * delayed - 2 * load : 11 + 20 * delayed - 1.5 * load;
+        const upper = run ? strideValue(runningArms,progress,1) : -5 + 18.5 * drive;
+        const fore = run ? strideValue(runningArms,progress,2) : 11 + 20 * delayed - 1.5 * load;
         // Clear the belt pouches and the flared sides of the coat at hip height.
         const clearance = profile ? .138 : bones.B_skirt_01 ? .096 : .03;
         const pastHip = .5 - .5 * delayed;
-        const open = (run ? .245 - .083 * drive : .18 - .04 * drive) + clearance * pastHip;
-        const inward = (run ? .195 + .145 * delayed : .044 + .084 * delayed) - clearance * pastHip;
+        // Clear the pouch on BOTH passes: on the return the hand reaches
+        // the belt before the elbow changes direction.
+        const belt = 1 - T.MathUtils.smoothstep(fore, 28, 84);
+        const open = run ? .14 + (.105 + clearance) * belt : .18 - .04 * drive + clearance * pastHip;
+        const inward = run ? .258 - (.27 + clearance * .65) * belt : .044 + .084 * delayed - clearance * pastHip;
         swingArm(limb+'Upperarm', limb+'Forearm', upper, outward * open);
         swingArm(limb+'Forearm', limb+'Hand', fore, -outward * inward);
         const hand = bones[limb+'Hand'];
@@ -203,8 +238,20 @@ export function shapePlayerGait(source, bones, profile) {
             drapePitch(cuff, 12 + delayed * 8, .78);
           }
           const leg = legs[limb], length = leg.upper + leg.lower;
-          const z = strideValue(feet, progress, 1) * length;
-          const drop = point(limb+'Thigh').y - leg.ankleY - strideValue(feet, progress, 2) * length;
+          const hip = point(limb+'Thigh');
+          const centerZ = (legs.L_.restZ + legs.R_.restZ) * .5;
+          let z = strideValue(feet, progress, 1) * length + (run ? hipCenter.z - hip.z + leg.restZ - centerZ : 0);
+          let drop = hip.y - leg.ankleY - strideValue(feet, progress, 2) * length;
+          // Soften the last few centimetres of extension before the two-bone
+          // solve. A hard reach limit makes the knee snap on and off lock.
+          if (run) {
+            const reach = Math.hypot(z, drop) / length;
+            if (reach > .945) {
+              const ratio = (.945 + .04 * Math.tanh((reach - .945) / .04)) / reach;
+              z *= ratio;
+              drop *= ratio;
+            }
+          }
           const distance = Math.min(length * .995, Math.hypot(z, drop));
           const kneeAngle = Math.acos(T.MathUtils.clamp((leg.upper**2 + distance**2 - leg.lower**2) / (2 * leg.upper * distance), -1, 1));
           const hipAngle = Math.atan2(z,drop) + kneeAngle;
