@@ -52,8 +52,21 @@ export function shapePlayerGait(source, bones, profile) {
   const addHair = bones.Hair_Upper && !source.tracks.some(track => track.name === 'Hair_Upper.quaternion');
   const frames = solveStride ? 60 : 36;
   const positions = [];
+  const curl = [];
+  // Retain the thumb pose and curl along the plane of each finger's own joints.
+  for (const side of ['L_', 'R_']) for (let i = 1; i <= 4; i++) {
+    const name = side + 'Finger' + i + '_';
+    const joints = [0,1,2].map(j => bones[name+j]?.bone);
+    if (joints.some(j => !j)) continue;
+    const [a,b,c] = joints.map(j => j.getWorldPosition(new T.Vector3()));
+    const normal = b.clone().sub(a).cross(c.sub(b)).normalize();
+    for (let j=0; j<2; j++) {
+      const axis = normal.clone().applyQuaternion(joints[j].getWorldQuaternion(new T.Quaternion()).invert());
+      curl.push({name:name+j, axis, amount:(run ? 22 : 6) * (1 + j * .3 + i * .08)});
+    }
+  }
   const hipsName = source.tracks.some(track => track.name === 'Hip.position') ? 'Hip' : 'Pelvis';
-  const neckName = run && !bones.Neck ? 'NeckTwist01' : 'Neck';
+  const neckName = bones.Neck ? 'Neck' : 'NeckTwist01';
   const point = name => bones[name].bone.getWorldPosition(new T.Vector3());
   // Retarget in supported skeletons' shared, forward-facing world space.
   const legs = {};
@@ -64,20 +77,24 @@ export function shapePlayerGait(source, bones, profile) {
       ankleY:ankle.y, toePitch:Math.atan2(toes.y,toes.z)};
   }
   const clothDown = new Map();
-  if (run) {
-    for (const [name, {bone}] of Object.entries(bones)) {
-      if (!/_(CuffFall|Skirt_(Front|Back)_Lower)$/.test(name)) continue;
-      clothDown.set(name, new T.Vector3(0,-1,0).applyQuaternion(bone.getWorldQuaternion(new T.Quaternion()).invert()));
-    }
+  for (const [name, {bone}] of Object.entries(bones)) {
+    if (!/_(CuffFall|Skirt_(Front|Back)(_Lower)?)$/.test(name)) continue;
+    clothDown.set(name, new T.Vector3(0,-1,0).applyQuaternion(bone.getWorldQuaternion(new T.Quaternion()).invert()));
   }
   const axis = new T.Vector3(1, 0, 0);
   const delta = new T.Quaternion(), parent = new T.Quaternion();
   const a = new T.Vector3(), b = new T.Vector3();
   const rad = Math.PI / 180;
-  const leftOut = solveStride ? Math.sign(point('L_Upperarm').x - point('R_Upperarm').x) : 1;
-  const animatedWrists = new Set(source.tracks.map(track => track.name));
+  const leftOut = Math.sign(point('L_Upperarm').x - point('R_Upperarm').x);
+  const angles = new T.Euler(0,0,0,'YXZ');
+  const animated = new Set(source.tracks.map(track => track.name));
+  // Only unkeyed helper bones need restoring between samples.
+  const reset = [];
   function record(name) {
-    if (!keys.has(name)) keys.set(name, []);
+    if (!keys.has(name)) {
+      keys.set(name, []);
+      if (!animated.has(name+'.quaternion')) reset.push(bones[name]);
+    }
     const values = keys.get(name);
     bones[name].bone.quaternion.toArray(values, values.length);
   }
@@ -93,6 +110,11 @@ export function shapePlayerGait(source, bones, profile) {
     const sagittal = Math.sqrt(1 - lateral * lateral);
     a.set(lateral, -sagittal * Math.cos(degrees * rad), sagittal * Math.sin(degrees * rad));
     delta.setFromUnitVectors(b, a);
+    rotateInWorld(name);
+  }
+  function turn(name, pitch, yaw, roll) {
+    if (!bones[name]) return;
+    delta.setFromEuler(angles.set(pitch * rad, yaw * rad, roll * rad));
     rotateInWorld(name);
   }
   function pitch(name, degrees) {
@@ -116,14 +138,15 @@ export function shapePlayerGait(source, bones, profile) {
   }
   try {
     for (let frame = 0; frame <= frames; frame++) {
-      const t = frame / frames;
-      times.push(t * source.duration);
+      const t = (frame % frames) / frames;
+      times.push(frame / frames * source.duration);
       // Sample the start for the final key to close the loop exactly.
-      for (const {target, sample} of tracks) target.fromArray(sample.evaluate((frame % frames) / frames * source.duration));
+      for (const {bone, rest} of reset) bone.quaternion.copy(rest);
+      for (const {target, sample} of tracks) target.fromArray(sample.evaluate(t * source.duration));
       const cycle = (t - contact) * 2 * Math.PI;
       const swing = Math.cos(cycle), load = Math.sin(cycle * 2);
       const contactPhase=(t-contact+1)%1;
-      let lean = 1.2 + .6 * load;
+      let lean = 6.8 + .6 * load;
       if (solveStride) {
         const pelvis = bones[hipsName].bone;
         const axisTorso = point(neckName).sub(point('Spine01'));
@@ -138,29 +161,40 @@ export function shapePlayerGait(source, bones, profile) {
         pelvis.position.copy(pelvis.parent.worldToLocal(center));
         pelvis.position.toArray(positions, positions.length);
       }
-      pitch('Spine01', lean);
-      pitch(neckName, -lean * .68);
+      // The hip turn already lives in the source clip. Let the chest lead
+      // the opposite arm, then transfer weight to the supporting side.
+      const turnLead = Math.cos(cycle + .12);
+      const twist = leftOut * ((run ? 7 : 5) * turnLead - (run ? 0 : 1.4) * Math.sin(cycle));
+      const tilt = -leftOut * ((run ? 2.1 : 1.8) * Math.sin(cycle + .34) + (run && capture ? 1.8 : 0));
+      const breath = (run ? .68 : .38) * Math.sin(2 * cycle - .16);
+      turn('Spine01', lean * .82, twist * .44, tilt * .58);
+      turn('Spine02', lean * .18 + breath, twist * .56, tilt * .42);
+      // Stabilise the gaze rather than carrying the full shoulder sway into the head.
+      const gaze = bones.B_skirt_01 ? (run ? -3.5 : -1.5) : 0;
+      turn(neckName, gaze - lean * .68 - breath * .65, -twist * .86, -tilt * .84);
       for (const [side, sign] of [['L', 1], ['R', -1]]) {
         const limb = side + '_';
         const progress = (contactPhase+(side==='R'?.5:0))%1;
-        const opposite = -sign * swing;
-        const delayed = -sign * Math.cos(cycle - .22);
-        if (solveStride) {
-          // Elbows clear the ribs on the backswing. The returning hand tracks
-          // slightly inside its elbow without crossing the sternum.
-          const outward = sign * leftOut;
-          const upper = capture ? strideValue(capture,progress,4) : -12 + 35 * opposite;
-          const fore = capture ? strideValue(capture,progress,5) : 75 + 35 * delayed;
-          swingArm(limb+'Upperarm', limb+'Forearm', upper, outward * (.18 - .05 * opposite));
-          swingArm(limb+'Forearm', limb+'Hand', fore, -outward * (run ? .19 + .09 * delayed : .05 + .06 * delayed));
-          const name = limb+'Hand', hand = bones[name];
-          if (animatedWrists.has(name+'.quaternion')) hand.bone.quaternion.slerp(hand.rest, .86);
-          else hand.bone.quaternion.copy(hand.rest);
-          record(name);
-        } else {
-          segmentPitch(limb+'Upperarm', limb+'Forearm', 12 * opposite, .80);
-          segmentPitch(limb+'Forearm', limb+'Hand', 10 + 15 * delayed, .78);
-        }
+        const outward = sign * leftOut;
+        // The elbow changes direction before the wrist. The backswing opens
+        // the elbow, the return stroke brings the hand inside its shoulder.
+        const drive = -sign * Math.cos(cycle + .20);
+        const delayed = -sign * Math.cos(cycle - .15);
+        const follow = sign * Math.sin(cycle - .3);
+        const lift = (run ? 2.3 : 1.3) * drive + .6 * load;
+        turn(limb+'Clavicle', 0, -outward * (run ? 3.6 : 2) * drive, outward * lift);
+        const upper = run ? -21 + 35 * drive : -5 + 18.5 * drive;
+        const fore = run ? 64 + 41 * delayed - 2 * load : 11 + 20 * delayed - 1.5 * load;
+        // Clear the belt pouches and the flared sides of the coat at hip height.
+        const clearance = profile ? .138 : bones.B_skirt_01 ? .096 : .03;
+        const pastHip = .5 - .5 * delayed;
+        const open = (run ? .245 - .083 * drive : .18 - .04 * drive) + clearance * pastHip;
+        const inward = (run ? .195 + .145 * delayed : .044 + .084 * delayed) - clearance * pastHip;
+        swingArm(limb+'Upperarm', limb+'Forearm', upper, outward * open);
+        swingArm(limb+'Forearm', limb+'Hand', fore, -outward * inward);
+        const hand = bones[limb+'Hand'];
+        hand.bone.quaternion.slerp(hand.rest, .86);
+        turn(limb+'Hand', (run ? -5 : -1.5) + 4 * follow, -outward * (2 + 2 * delayed), outward * 2 * follow);
         if (solveStride) {
           const cuff = limb+'CuffFall';
           if (bones[cuff]) {
@@ -183,7 +217,19 @@ export function shapePlayerGait(source, bones, profile) {
           // fabric on the advancing thigh, with a softer bend below the knee.
           for (const panel of ['Front', 'Back']) {
             const top = limb+'Skirt_'+panel, lower = top+'_Lower';
-            if (!bones[lower]) continue;
+            if (!bones[top]) continue;
+            if (!bones[lower]) {
+              // The short tunic has a single joint per panel. Keep the front
+              // on the lifted thigh, with less lift on the trailing edge.
+              const forward = hipAngle / rad + 4.5;
+              const trailing = Math.sin(progress * 2 * Math.PI + .4);
+              const target = panel === 'Front'
+                ? .91 * forward + 2.5 + 2 * trailing
+                : .64 * forward - (run ? 12 : 6) + 4 * trailing;
+              bones[top].bone.quaternion.copy(bones[top].rest);
+              drapePitch(top, target, 1);
+              continue;
+            }
             const back = panel === 'Back';
             segmentPitch(top, lower, hipAngle/rad * .94 + (back ? -12 : 6), .94);
             const folding = T.MathUtils.smoothstep(strideValue(feet, progress,2), .045, .40);
@@ -201,11 +247,36 @@ export function shapePlayerGait(source, bones, profile) {
         pitch(limb + 'Calf', -10 * arc);
         pitch(limb + 'Foot', -7 * Math.max(0, sign * swing) ** 6);
       }
-      // The white robe rig has a separate ponytail joint with no base gait track.
-      // Rebuild from bind each time so hair motion cannot accumulate across keys.
+      for (const {name, axis, amount} of curl) {
+        const {bone, rest} = bones[name];
+        bone.quaternion.copy(rest).multiply(delta.setFromAxisAngle(axis, amount * rad));
+        record(name);
+      }
+      // Separate chains on the long coat. Offset each successive joint so
+      // the hems and ribbons follow the step instead of snapping with the hip.
+      if (bones.B_skirt_01) {
+        const flare = run ? 30 + 6.5 * Math.cos(2 * cycle + .55) : 6 - 3 * Math.cos(2 * cycle);
+        const bend = [0, .32, .55, .19, -.24, -.33];
+        for (const chain of ['B_skirt_', 'L_ribbon1_', 'L_ribbon2_', 'R_ribbon_']) {
+          const skirt = chain === 'B_skirt_';
+          const side = chain[0] === 'R' ? -1 : 1;
+          for (let j = 1; j <= 5; j++) {
+            const name = chain + '0' + j;
+            if (!bones[name]) break;
+            const wave = cycle - .33 * j;
+            const sweep = flare * bend[j] * (skirt ? 1 : chain === 'L_ribbon2_' ? .56 : 0);
+            const trail = sweep + (run ? 1.2 : .4) + (run ? 1.4 + .6 * j : 1.3) * Math.sin(2 * wave);
+            const sway = (run ? 1.85 : 1.1) * Math.sin(wave);
+            turn(name, trail + (skirt ? 0 : side * 1.3 * Math.cos(wave)), 0, sway);
+          }
+        }
+        const lead = (run ? 14 : 6) + (run ? 11 : 6) * Math.cos(cycle + .63);
+        turn('F_ribbon1_01', -lead, 0, 3 * Math.sin(cycle));
+        turn('F_ribbon1_02', -lead * .46, 0, 4 * Math.sin(cycle - .48));
+      }
       if (addHair) {
-        bones.Hair_Upper.bone.quaternion.copy(bones.Hair_Upper.rest);
-        pitch('Hair_Upper', run ? 29 + 4 * Math.sin(2 * cycle - .45) : 3 + 1.5 * Math.sin(cycle - .45));
+        turn('Hair_Upper', (run ? 17 : 4) + 2.5 * Math.sin(2 * cycle - .45), 0, 3 * Math.sin(cycle - .22));
+        turn('Hair_Lower', (run ? 3 : 0) + 3 * Math.sin(2 * cycle - 1.2), 0, 4 * Math.sin(cycle - .83));
       }
     }
   } finally {
@@ -222,5 +293,32 @@ export function shapePlayerGait(source, bones, profile) {
   return new T.AnimationClip(source.name, source.duration, revised);
 }
 
-
-
+// Loose back panels are painted to both calves on the imported long coat.
+// Give the lining and outer fabric the same height-based blend on their own
+// five joints. The front overlap stays on its leading thigh.
+export function walkingRobe(mesh, bones, height) {
+  const original = mesh.geometry;
+  const ribbon = mesh.name === 'body04001';
+  if (!bones.B_skirt_05 || !(ribbon || /^cloth0[12]001$/.test(mesh.name))) return original;
+  const joints = mesh.skeleton.bones;
+  const prefix = ribbon ? 'L_ribbon2_0' : 'B_skirt_0';
+  const chain = [1,2,3,4,5].map(i => joints.indexOf(bones[prefix+i]?.bone));
+  if (chain.includes(-1)) return original;
+  const belt = bones.Pelvis.bone.getWorldPosition(new T.Vector3());
+  mesh.updateWorldMatrix(true, false);
+  const free = original.clone();
+  const {position, skinIndex, skinWeight} = free.attributes;
+  const p = new T.Vector3();
+  for (let i=0; i<position.count; i++) {
+    p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).sub(belt).divideScalar(height);
+    const back = T.MathUtils.smoothstep(-p.z, .012, .122) * T.MathUtils.smoothstep(-p.y, .015, .096);
+    if (back < .001) continue;
+    const joint = T.MathUtils.clamp(-p.y * 11, 0, 4);
+    const low = Math.min(Math.floor(joint),3), part = joint - low;
+    const retain = skinWeight.getX(i)+skinWeight.getY(i);
+    const first = retain ? skinWeight.getX(i) / retain : 1;
+    skinIndex.setXYZW(i,skinIndex.getX(i),skinIndex.getY(i),chain[low],chain[low+1]);
+    skinWeight.setXYZW(i,first*(1-back),(1-first)*(1-back),back*(1-part),back*part);
+  }
+  return free;
+}

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {shapePlayerGait} from './player-gait.js?v=137';
+import {shapePlayerGait,walkingRobe} from './player-gait.js?v=164';
 import {residentWalk} from './resident-walk.js?v=44';
 import {clone} from './vendor/SkeletonUtils.js';
 const sources=new Map(),up=new T.Vector3(0,1,0),tau=Math.PI*2;
@@ -102,11 +102,13 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    if(!original)throw new Error('主角模型缺少动作 '+name);
    const clip=shapePlayerGait(original,bones,gaits?.[name]);
    // Split only the tracks also keyed by a strike. The legs keep their normal walk/run weights.
-   const gaitTracks=clip.tracks.filter(track=>!upperTracks.has(track.name));
+   const loose=clip.tracks.filter(track=>/^(?:B_skirt_|[LRF]_ribbon|Hair_)/.test(track.name));
+   const gaitTracks=clip.tracks.filter(track=>!upperTracks.has(track.name)&&!loose.includes(track));
    const armTracks=clip.tracks.filter(track=>upperTracks.has(track.name));
    const base=mixer.clipAction(new T.AnimationClip(name,clip.duration,gaitTracks)).play();
    const arms=armTracks.length?mixer.clipAction(new T.AnimationClip(name+'Upper',clip.duration,armTracks)).play():null;
-   return {base,arms};
+   const cloth=loose.length?mixer.clipAction(new T.AnimationClip(name+'Drape',clip.duration,loose)).play():null;
+   return {base,arms,cloth};
   }
   const walkGait=gait('Walk'),runGait=gait('Run'),walk=walkGait.base,run=runGait.base;
   let strike=null,nextStrike=0,queued=false,connected=false,hasSample=false;
@@ -169,7 +171,7 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
   // Left/right stride lengths come from the original clips; cadence comes from the references.
   const walkSpeed=nativeWalkSpeed*walk.getClip().duration/(gaits?.Walk.period ?? 28/24);
   const runSpeed=nativeRunSpeed*run.getClip().duration/(gaits?.Run.period ?? 17/24);
-  let running=0,seatedPose=null;
+  let running=0,upperBlend=0,seatedPose=null;
   const vertex=new T.Vector3(),strideDirection=new T.Vector3(0,0,-1),previousXZ=new T.Vector3();
   let bodyFloor=null;
   const legPose=[];
@@ -250,7 +252,12 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    for(const [b,q] of legPose)b.quaternion.copy(q);legPose.length=0;
    lastSpeed=speed;airHeight=jump;
    blend=T.MathUtils.damp(blend,speed>.04?1:0,16,dt);
-   running=T.MathUtils.damp(running,T.MathUtils.smoothstep(speed,walkSpeed,runSpeed),16,dt);
+   // Let a run settle into the idle pose directly. Passing through the walk
+   // pose on key release used to snap both elbows down in the first frame.
+   const moving=speed>.04;
+   upperBlend=T.MathUtils.clamp(upperBlend+dt*(moving?6.25:-4.6),0,1);
+   if(moving)running=T.MathUtils.damp(running,T.MathUtils.smoothstep(speed,walkSpeed,runSpeed),16,dt);
+   else if(!upperBlend)running=0;
    setRidingCloth(0,0,blend*running);
    // Sample both native clips at the same normalized phase during transitions.
    const duration=T.MathUtils.lerp(walk.getClip().duration,run.getClip().duration,running);
@@ -268,8 +275,11 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    walk.setEffectiveWeight(blend*(1-running));
    run.setEffectiveWeight(blend*running);
    const strikeWeight=stepStrike(dt);
-   for(const {base,arms} of [walkGait,runGait]){
-    if(arms){arms.time=base.time;arms.setEffectiveWeight(base.getEffectiveWeight()*(1-strikeWeight));}
+   const upperWeight=T.MathUtils.smoothstep(upperBlend,0,1);
+   for(const {base,arms,cloth} of [walkGait,runGait]){
+    const weight=upperWeight*(base===run?running:1-running);
+    if(arms){arms.time=base.time;arms.setEffectiveWeight(weight*(1-strikeWeight));}
+    if(cloth){cloth.time=base.time;cloth.setEffectiveWeight(weight);}
    }
    mixer.update(0);
    const base=groundAt(root.position.x,root.position.z),support=supportAlongPath(dt,speed,base);
@@ -347,11 +357,12 @@ export async function loadActor(scene,{url='assets/hero.glb',height=1.82,groundA
    const index=mesh.morphTargetDictionary?.SaddleDrape;
    const lining=mesh.material?.name==='Riding robe lining';
    if(lining)mesh.visible=false;
-   return index===undefined?[]:[{mesh,index,lining}];
+   return index===undefined?[]:[{mesh,index,lining,original:mesh.geometry,walking:walkingRobe(mesh,bones,height)}];
   });
   function setRidingCloth(t,seated=0,runWeight=0){
    const weight=T.MathUtils.smoothstep(t,.12,.90);
-   for(const {mesh,index,lining} of ridingCloth){
+   for(const {mesh,index,lining,original,walking} of ridingCloth){
+    if(walking!==original)mesh.geometry=t>0||seated>0?original:walking;
     mesh.morphTargetInfluences[index]=weight;
     const clearance=mesh.morphTargetDictionary.RunClearance;
     if(clearance!==undefined)mesh.morphTargetInfluences[clearance]=runWeight;
